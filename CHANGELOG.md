@@ -4,6 +4,10 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) · Versiona
 Para publicar una versión: `npm version patch|minor|major --no-git-tag-version` y añade su entrada aquí.
 La versión de `package.json` se muestra en el footer y en la pantalla de acceso.
 
+## [2.7.0] - 2026-12-10
+### Añadido
+- Foto del plato subida desde el equipo (pedido de Elis: nada de pegar URL): botón «Subir foto desde el equipo» en la ficha, con vista previa; la imagen se reduce a máx. 900 px en el navegador y se guarda en el servidor. Las fotos de referencia quedan como opción secundaria y se puede quitar la foto. Requiere backend v1.4.0.
+
 ## [2.6.0] - 2026-12-10
 ### Añadido
 - Admin → Usuarios → «Reiniciar datos de prueba»: borra platos, ventas y cierres para empezar de cero (deja categorías, usuarios y configuración), con confirmación escrita REINICIAR. Requiere backend v1.3.0.

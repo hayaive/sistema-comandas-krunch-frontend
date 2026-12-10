@@ -6,6 +6,11 @@
 import type { Permiso, Usuario } from '../data/types'
 
 const API = import.meta.env.VITE_API_URL || 'http://localhost:3100'
+
+/** Las fotos subidas viven en la API (/platos/:id/foto?v=…): se les antepone
+    su origen. Las de referencia (/platos/plato-*.jpg) y las URL externas van tal cual. */
+export const fotoSrc = (fotoUrl: string): string =>
+  /^\/platos\/[0-9a-f-]{36}\/foto/.test(fotoUrl) ? API + fotoUrl : fotoUrl
 const KEY = 'krunch-sesion-api'
 
 interface Perfil {

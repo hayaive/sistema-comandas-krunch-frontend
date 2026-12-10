@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { useDb } from '../../data/store'
 import { getSnapshot } from '../../data/repo'
-import { asignarIconoCategoria, borrarCategoria, borrarPlato, guardarCartelera, guardarCategoria, guardarPlato, intercambiarCategorias, tienePermiso } from '../../data/actions'
-import { mensajeError } from '../../lib/api'
+import { asignarIconoCategoria, borrarCategoria, borrarFotoPlato, borrarPlato, guardarCartelera, guardarCategoria, guardarPlato, intercambiarCategorias, subirFotoPlato, tienePermiso } from '../../data/actions'
+import { fotoSrc, mensajeError } from '../../lib/api'
 import type { Plato, Usuario } from '../../data/types'
 import { useAccion, useToast } from '../../components/Toast'
 import { SubTabs } from '../../components/SubTabs'
@@ -42,6 +42,8 @@ export function Platos({ usuario }: { usuario: Usuario }) {
   const [categoriaId, setCategoriaId] = useState('')
   const [precio, setPrecio] = useState('')
   const [fotoUrl, setFotoUrl] = useState(FOTOS_SEMILLA[0])
+  const [fotoNueva, setFotoNueva] = useState<string | null>(null)
+  const [quitarFoto, setQuitarFoto] = useState(false)
   const [nuevaCat, setNuevaCat] = useState('')
   const [vista, setVista] = useState<'menu' | 'categorias'>('menu')
   const [iconoDe, setIconoDe] = useState<string | null>(null)
@@ -59,6 +61,8 @@ export function Platos({ usuario }: { usuario: Usuario }) {
     setPrecio('')
     setCategoriaId(categorias[0]?.id ?? '')
     setFotoUrl(FOTOS_SEMILLA[0])
+    setFotoNueva(null)
+    setQuitarFoto(false)
     setFormAbierto(true)
   }
 
@@ -68,7 +72,29 @@ export function Platos({ usuario }: { usuario: Usuario }) {
     setPrecio(String(p.precioUsd))
     setCategoriaId(p.categoriaId)
     setFotoUrl(p.fotoUrl)
+    setFotoNueva(null)
+    setQuitarFoto(false)
     setFormAbierto(true)
+  }
+
+  /* Foto real desde el equipo: se reduce a máx. 900 px JPEG en el navegador
+     y al guardar se sube a la API (queda en el servidor, no en este equipo). */
+  const elegirFoto = (archivo: File | undefined) => {
+    if (!archivo) return
+    const img = new Image()
+    img.onload = () => {
+      const MAX = 900
+      const escala = Math.min(1, MAX / Math.max(img.width, img.height))
+      const canvas = document.createElement('canvas')
+      canvas.width = Math.max(1, Math.round(img.width * escala))
+      canvas.height = Math.max(1, Math.round(img.height * escala))
+      canvas.getContext('2d')?.drawImage(img, 0, 0, canvas.width, canvas.height)
+      URL.revokeObjectURL(img.src)
+      setFotoNueva(canvas.toDataURL('image/jpeg', 0.82))
+      setQuitarFoto(false)
+    }
+    img.onerror = () => toast('Esa imagen no se pudo leer; prueba con otra')
+    img.src = URL.createObjectURL(archivo)
   }
 
   const guardar = async (e: React.FormEvent) => {
@@ -78,13 +104,30 @@ export function Platos({ usuario }: { usuario: Usuario }) {
       toast('Completa nombre, categoría y un precio válido')
       return
     }
-    const datos = { nombre: nombre.trim(), categoriaId, precioUsd: precioNum, fotoUrl }
+    const datos = {
+      nombre: nombre.trim(),
+      categoriaId,
+      precioUsd: precioNum,
+      // Con foto nueva, fotoUrl la pone la subida; sin ella, la elegida (o vacía si la quitó).
+      fotoUrl: fotoNueva ? (editando?.fotoUrl ?? '') : quitarFoto ? '' : fotoUrl,
+    }
+    const trasGuardar = async (plato: Plato) => {
+      if (fotoNueva) await subirFotoPlato(plato.id, fotoNueva)
+      else if (quitarFoto && editando && /^\/platos\/[0-9a-f-]{36}\/foto/.test(editando.fotoUrl))
+        await borrarFotoPlato(plato.id)
+      return plato
+    }
     const ok = editando
-      ? await run(() => guardarPlato(editando.id, datos), `«${datos.nombre}» actualizado — ya se ve en el Mesero`)
+      ? await run(
+          async () => trasGuardar(await guardarPlato(editando.id, datos)),
+          `«${datos.nombre}» actualizado — ya se ve en el Mesero`,
+        )
       : await run(
           async () => {
             const orden = Math.max(0, ...db.platos.map((p) => p.orden)) + 1
-            const nuevo = await guardarPlato(null, { ...datos, disponible: true, enTv: true, orden })
+            const nuevo = await trasGuardar(
+              await guardarPlato(null, { ...datos, disponible: true, enTv: true, orden }),
+            )
             // El plato nuevo nace «En TV»: entra solo a la primera sección de la
             // cartelera, para que salga en la pantalla sin pasos extra (§6.9).
             if (conTv) await guardarCartelera(carteleraCon(nuevo.id, true))
@@ -138,7 +181,7 @@ export function Platos({ usuario }: { usuario: Usuario }) {
         <div className="list-scroll cols">
         {lista.map((p) => (
           <div className="mrow" key={p.id}>
-            <img className="th" src={p.fotoUrl} alt="" />
+            <img className="th" src={fotoSrc(p.fotoUrl)} alt="" />
             <div className="inf">
               <b>{p.nombre}</b>
               <span>{categorias.find((c) => c.id === p.categoriaId)?.nombre}</span>
@@ -257,27 +300,57 @@ export function Platos({ usuario }: { usuario: Usuario }) {
           </form>
           <div className="foto-picker">
             <span>Foto:</span>
+            {(fotoNueva || (!quitarFoto && fotoUrl)) && (
+              <span className="foto-subida">
+                <img src={fotoNueva ?? fotoSrc(fotoUrl)} alt="Foto del plato" />
+              </span>
+            )}
+            <label className="foto-upload">
+              Subir foto desde el equipo
+              <input
+                type="file"
+                accept="image/*"
+                hidden
+                onChange={(e) => {
+                  elegirFoto(e.target.files?.[0])
+                  e.target.value = ''
+                }}
+              />
+            </label>
+            {(fotoNueva || fotoUrl) && !quitarFoto && (
+              <button
+                type="button"
+                className="uperm-btn peligro"
+                onClick={() => {
+                  setFotoNueva(null)
+                  setQuitarFoto(true)
+                }}
+              >
+                Quitar foto
+              </button>
+            )}
+          </div>
+          <div className="foto-picker">
+            <span>o de referencia:</span>
             {FOTOS_SEMILLA.map((f) => (
               <button
                 key={f}
                 type="button"
-                className={fotoUrl === f ? 'on' : ''}
-                onClick={() => setFotoUrl(f)}
-                aria-label={`Usar foto ${f}`}
+                className={!fotoNueva && !quitarFoto && fotoUrl === f ? 'on' : ''}
+                onClick={() => {
+                  setFotoUrl(f)
+                  setFotoNueva(null)
+                  setQuitarFoto(false)
+                }}
+                aria-label={`Usar foto de referencia ${f}`}
               >
                 <img src={f} alt="" />
               </button>
             ))}
-            <input
-              placeholder="…o pega la URL de una foto"
-              maxLength={500}
-              value={FOTOS_SEMILLA.includes(fotoUrl) ? '' : fotoUrl}
-              onChange={(e) => setFotoUrl(e.target.value)}
-            />
           </div>
           <p className="cfg-note">
-            Elige una de las fotos de referencia o pega la URL de la foto real del plato. (Subir la foto desde el
-            equipo vuelve cuando el servidor tenga dónde guardarla.)
+            Sube la foto real del plato desde tu equipo o el teléfono; se reduce sola para que cargue rápido y
+            queda guardada en el servidor.
           </p>
           </div>
         </div>

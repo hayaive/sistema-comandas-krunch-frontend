@@ -6,6 +6,7 @@ import { fmtBsDe, fmtUsd } from '../../lib/format'
 import { useAccion } from '../../components/Toast'
 import { IconArrow, IconFlame, IconPlus, IconSearch } from '../../components/icons'
 import { iconoCategoria } from '../../data/iconos3d'
+import { fotoSrc } from '../../lib/api'
 
 /* MESERO · Toma de pedidos (§6.1). Sin cifras del negocio (§7.8):
    el héroe solo muestra pedidos en curso, nunca ventas.
@@ -105,7 +106,7 @@ export function Mesero({
     return {
       nombre: previo?.nombrePlato ?? plato?.nombre ?? '—',
       precio: previo?.precioUsd ?? plato?.precioUsd ?? 0,
-      foto: plato?.fotoUrl ?? '',
+      foto: fotoSrc(plato?.fotoUrl ?? ''),
     }
   }
   const total = lineas.reduce((s, l) => s + datos(l).precio * l.cantidad, 0)
@@ -317,7 +318,7 @@ export function Mesero({
                 onClick={(e) => agregar(p, e)}
               >
                 <span className="ph">
-                  <img src={p.fotoUrl} alt={p.nombre} />
+                  <img src={fotoSrc(p.fotoUrl)} alt={p.nombre} />
                   <span className="add">
                     <IconPlus />
                   </span>

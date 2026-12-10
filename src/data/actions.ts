@@ -113,6 +113,21 @@ export async function guardarPlato(id: string | null, datos: Partial<PlatoDatos>
   return plato
 }
 
+/** Sube la foto real del plato (dataURL ya reducido a máx. 900 px en el
+    navegador); la API la guarda y apunta fotoUrl a /platos/:id/foto?v=… */
+export async function subirFotoPlato(id: string, dataUrl: string): Promise<void> {
+  const m = /^data:(image\/(?:jpeg|png|webp));base64,(.+)$/.exec(dataUrl)
+  if (!m) throw new Error('La foto no es una imagen válida')
+  await api.put(`/platos/${id}/foto`, { tipo: m[1], datos: m[2] })
+  await refrescar('catalogo')
+}
+
+/** Quita la foto subida del plato (fotoUrl queda vacía). */
+export async function borrarFotoPlato(id: string): Promise<void> {
+  await api.del(`/platos/${id}/foto`)
+  await refrescar('catalogo')
+}
+
 /** Elimina un plato del menú. El historial no se toca: pedido_items copia
     nombre y precio, y su plato_id queda en null (on delete set null). */
 export async function borrarPlato(id: string): Promise<void> {
