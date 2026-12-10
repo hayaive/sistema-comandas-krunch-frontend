@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { tienePermiso } from '../../data/actions'
 import type { Usuario } from '../../data/types'
 import { Resumen } from './Resumen'
+import { CierreDia } from './CierreDia'
 import { Platos } from './Platos'
 import { UsuariosAdmin } from './UsuariosAdmin'
 import { TasaBcv } from './TasaBcv'
@@ -9,18 +10,20 @@ import { PantallaTv } from './PantallaTv'
 import { MetodosPago } from './MetodosPago'
 
 /* ADMIN (§6.5–6.9, §7.10): pestañas internas SIEMPRE visibles —
-   Resumen · Platos · Usuarios · Tasa BCV · Pantalla TV · Métodos de Pago.
+   Resumen · Cierre del día · Platos · Usuarios · Tasa BCV · Pantalla TV ·
+   Métodos de Pago.
    Cada una se divide en sub-pestañas (components/SubTabs) para que su vista
    entre en pantalla sin scroll de página.
    Nada enterrado dentro de otra sección: cada cosa en su pestaña
    (la tasa con su histórico, la TV y los métodos salieron del Resumen
    por corrección de Elis el 2026-12-09).
    Cada pestaña exige su permiso; sin permiso, ni aparece. */
-type Tab = 'resumen' | 'platos' | 'usuarios' | 'tasa' | 'tv' | 'metodos'
+type Tab = 'resumen' | 'cierre' | 'platos' | 'usuarios' | 'tasa' | 'tv' | 'metodos'
 
 export function Admin({ usuario }: { usuario: Usuario }) {
   const tabs: { id: Tab; nombre: string; visible: boolean }[] = [
     { id: 'resumen', nombre: 'Resumen', visible: tienePermiso(usuario, 'cifras') },
+    { id: 'cierre', nombre: 'Cierre del día', visible: tienePermiso(usuario, 'cierre') },
     { id: 'platos', nombre: 'Platos', visible: tienePermiso(usuario, 'platos') },
     { id: 'usuarios', nombre: 'Usuarios', visible: tienePermiso(usuario, 'usuarios') },
     { id: 'tasa', nombre: 'Tasa BCV', visible: tienePermiso(usuario, 'tasa') },
@@ -55,6 +58,11 @@ export function Admin({ usuario }: { usuario: Usuario }) {
       {activa === 'resumen' && (
         <div className="asub on">
           <Resumen usuario={usuario} />
+        </div>
+      )}
+      {activa === 'cierre' && (
+        <div className="asub on">
+          <CierreDia />
         </div>
       )}
       {activa === 'platos' && (
