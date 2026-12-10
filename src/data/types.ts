@@ -62,6 +62,9 @@ export interface Pedido {
   cobradoEl: string | null
   anuladoPor: string | null
   motivoAnulacion: string | null
+  /** Última edición de la comanda (opcional: pedidos guardados antes no lo traen). */
+  editadoEl?: string | null
+  editadoPor?: string | null
   items: PedidoItem[]
 }
 

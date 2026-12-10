@@ -3,8 +3,6 @@ import { useDb } from '../../data/store'
 import { enviarPedido, type CartLinea } from '../../data/actions'
 import type { Plato, Usuario } from '../../data/types'
 import { fmtBsDe, fmtUsd } from '../../lib/format'
-import { usePrint } from '../../components/print'
-import { ComandaPrint, TicketCard } from '../../components/Tickets'
 import { useToast } from '../../components/Toast'
 import { IconArrow, IconFlame, IconPlus, IconSearch } from '../../components/icons'
 
@@ -64,7 +62,6 @@ function vuelaAlCarrito(img: HTMLImageElement | null) {
 
 export function Mesero({ usuario }: { usuario: Usuario }) {
   const db = useDb()
-  const print = usePrint()
   const toast = useToast()
   const [catActiva, setCatActiva] = useState<string>('todo')
   const [busca, setBusca] = useState('')
@@ -72,7 +69,6 @@ export function Mesero({ usuario }: { usuario: Usuario }) {
   const [referencia, setReferencia] = useState('')
   const [notaGeneral, setNotaGeneral] = useState('')
   const [hojaAbierta, setHojaAbierta] = useState(false)
-  const [confirmado, setConfirmado] = useState<string | null>(null)
   const cartRef = useRef<HTMLElement>(null)
 
   const tasa = db.config.tasaBcv
@@ -125,15 +121,12 @@ export function Mesero({ usuario }: { usuario: Usuario }) {
   const enviar = () => {
     if (!lineas.length) return
     const pedido = enviarPedido(db, usuario, lineas, referencia, notaGeneral)
-    print(<ComandaPrint pedido={pedido} negocio={db.config.nombreNegocio} />)
-    setConfirmado(pedido.id)
+    toast(`Comanda #${pedido.numeroDia} enviada con éxito a la cocina`)
     setLineas([])
     setReferencia('')
     setNotaGeneral('')
     setHojaAbierta(false)
   }
-
-  const pedidoConfirmado = confirmado ? db.pedidos.find((p) => p.id === confirmado) : null
 
   const comanda = (
     <>
@@ -302,26 +295,6 @@ export function Mesero({ usuario }: { usuario: Usuario }) {
         <span className="cb-go">Ver comanda</span>
       </button>
 
-      {pedidoConfirmado && (
-        <div className="veil on" onClick={(e) => e.target === e.currentTarget && setConfirmado(null)}>
-          <div>
-            <TicketCard pedido={pedidoConfirmado} />
-            <p className="under">Comanda impresa en cocina ✓</p>
-            <div style={{ textAlign: 'center', marginTop: 10 }}>
-              <button
-                className="cobrar"
-                style={{ padding: '11px 22px', fontSize: '.95rem' }}
-                onClick={() => {
-                  setConfirmado(null)
-                  toast(`Pedido #${pedidoConfirmado.numeroDia} enviado a cocina`)
-                }}
-              >
-                Nueva comanda
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </section>
   )
 }

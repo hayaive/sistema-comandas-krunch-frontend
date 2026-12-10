@@ -120,6 +120,8 @@
 .krunch .ticket .madeby {margin-top:9px;text-align:center;font-size:.66rem;color:#c3a582;font-family:system-ui;letter-spacing:.05em}
 .krunch .ticket .act {width:100%;margin-top:11px;border:0;border-radius:999px;background:var(--ink);color:#fff;font-family:system-ui;font-weight:700;padding:11px;font-size:.9rem}
 .krunch .ticket .act.go {background:linear-gradient(120deg,var(--org2),var(--org))}
+.krunch .ticket .act.danger {background:#fff;color:#c22f1d;border:1.5px solid #e9b8b0}
+.krunch .uperm-btn.danger {color:#c22f1d;border-color:#e9b8b0}
 .krunch .none-msg {color:var(--mut);border:1.5px dashed #ecd9c2;border-radius:16px;padding:26px;text-align:center;grid-column:1/-1;background:#fff}
 .krunch /* ---------- tarjetas / ventas / cierre ---------- */
   .cols2 {display:grid;grid-template-columns:1fr 1.45fr;gap:20px;align-items:start}

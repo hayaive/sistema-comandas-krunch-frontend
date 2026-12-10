@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react'
 import { useDb } from '../../data/store'
-import { anularPedido, tienePermiso } from '../../data/actions'
+import { tienePermiso } from '../../data/actions'
 import type { Pedido, Usuario } from '../../data/types'
 import { fmtBs, fmtUsd, hora } from '../../lib/format'
-import { useToast } from '../../components/Toast'
+import { AnularModal } from '../../components/AnularModal'
 import { SubTabs } from '../../components/SubTabs'
 
 /* ADMIN · Resumen (§6.6): SOLO cifras, en sub-pestañas — Ventas del día ·
@@ -12,12 +12,10 @@ import { SubTabs } from '../../components/SubTabs'
    MetodosPago) desde la corrección de Elis del 2026-12-09. */
 export function Resumen({ usuario }: { usuario: Usuario }) {
   const db = useDb()
-  const toast = useToast()
   const puedeCifras = tienePermiso(usuario, 'cifras')
   const jornada = db.config.jornadaActual
 
   const [aAnular, setAAnular] = useState<Pedido | null>(null)
-  const [motivo, setMotivo] = useState('')
   const [vista, setVista] = useState<'ventas' | 'cobros' | 'anulaciones' | 'cierres'>('ventas')
 
   const pagosHoy = db.pagos.filter((pg) => db.pedidos.find((p) => p.id === pg.pedidoId)?.jornada === jornada)
@@ -204,7 +202,7 @@ export function Resumen({ usuario }: { usuario: Usuario }) {
                         <td className="r">{fmtUsd(p.totalUsd)}</td>
                         <td className="r">
                           {p.estado !== 'anulado' && (
-                            <button className="uperm-btn" onClick={() => { setAAnular(p); setMotivo('') }}>
+                            <button className="uperm-btn" onClick={() => setAAnular(p)}>
                               Anular
                             </button>
                           )}
@@ -271,41 +269,7 @@ export function Resumen({ usuario }: { usuario: Usuario }) {
         </>
       )}
 
-      {aAnular && (
-        <div className="veil on" onClick={(e) => e.target === e.currentTarget && setAAnular(null)}>
-          <div className="cardbox" style={{ width: 'min(420px,100%)' }}>
-            <h3>Anular el pedido #{aAnular.numeroDia}</h3>
-            <p className="cfg-note" style={{ marginTop: 0 }}>
-              Quedará registrado: anulado por {usuario.nombre}, con el motivo. No sumará en el cierre.
-            </p>
-            <input
-              className="who"
-              style={{ width: '100%', background: '#fffaf2', border: '1.5px solid var(--line)', borderRadius: 12, padding: '10px 12px' }}
-              placeholder="Motivo (ej.: el cliente se fue)"
-              value={motivo}
-              onChange={(e) => setMotivo(e.target.value)}
-              autoFocus
-            />
-            <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
-              <button
-                className="cobrar"
-                style={{ background: '#c22f1d', padding: '11px 18px' }}
-                disabled={!motivo.trim()}
-                onClick={() => {
-                  anularPedido(aAnular.id, motivo, usuario)
-                  toast(`Pedido #${aAnular.numeroDia} anulado y registrado`)
-                  setAAnular(null)
-                }}
-              >
-                Sí, anular
-              </button>
-              <button className="uperm-btn" onClick={() => setAAnular(null)}>
-                Volver
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {aAnular && <AnularModal pedido={aAnular} usuario={usuario} onClose={() => setAAnular(null)} />}
     </>
   )
 }

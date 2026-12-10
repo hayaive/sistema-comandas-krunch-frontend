@@ -1,7 +1,7 @@
 /* Acciones del negocio: cada mutación pasa por aquí, firma con el usuario
    que la hace y respeta las reglas del §7. Los módulos solo llaman estas
    funciones; no tocan la base directamente. */
-import type { Cierre, DB, Pedido, Permiso, Plato, Usuario } from './types'
+import type { Cierre, DB, Pedido, PedidoItem, Permiso, Plato, Usuario } from './types'
 import { update } from './repo'
 import { ahoraIso, aBs, uid } from '../lib/format'
 
@@ -52,6 +52,53 @@ export function enviarPedido(
   }
   update((d) => { d.pedidos.push(pedido) })
   return pedido
+}
+
+/** Línea de edición: con `itemId` conserva nombre/precio ya copiados (§9). */
+export interface EditLinea extends CartLinea {
+  itemId?: string
+}
+
+/** Edita una comanda en cocina o por cobrar. No toca número, jornada, estado ni autor.
+    Devuelve el pedido actualizado, o null si no aplica (estado inválido o sin líneas). */
+export function editarPedido(
+  db: DB,
+  pedidoId: string,
+  lineas: EditLinea[],
+  referencia: string,
+  notaGeneral: string,
+  usuario: Usuario,
+): Pedido | null {
+  let resultado: Pedido | null = null
+  update((d) => {
+    const p = d.pedidos.find((x) => x.id === pedidoId)
+    if (!p || (p.estado !== 'cocina' && p.estado !== 'cobrar')) return
+    const validas = lineas.filter((l) => l.cantidad > 0)
+    if (!validas.length) return
+    const items: PedidoItem[] = []
+    for (const l of validas) {
+      const previo = l.itemId ? p.items.find((i) => i.id === l.itemId) : undefined
+      const plato = previo ? null : d.platos.find((x) => x.id === l.platoId) ?? db.platos.find((x) => x.id === l.platoId)
+      if (!previo && !plato) return
+      items.push({
+        id: previo?.id ?? uid(),
+        platoId: previo?.platoId ?? plato!.id,
+        nombrePlato: previo?.nombrePlato ?? plato!.nombre,
+        precioUsd: previo?.precioUsd ?? plato!.precioUsd,
+        cantidad: l.cantidad,
+        nota: l.nota.trim(),
+      })
+    }
+    p.items = items
+    p.referencia = referencia.trim()
+    p.tipo = p.referencia ? 'para llevar' : 'mostrador'
+    p.notaGeneral = notaGeneral.trim()
+    p.totalUsd = Math.round(items.reduce((s, i) => s + i.precioUsd * i.cantidad, 0) * 100) / 100
+    p.editadoEl = ahoraIso()
+    p.editadoPor = usuario.nombre
+    resultado = { ...p, items: [...items] }
+  })
+  return resultado
 }
 
 export function marcarListo(pedidoId: string): void {

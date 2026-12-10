@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react'
 import { useDb } from '../../data/store'
 import { cerrarDia, cobrarPedido, marcarListo, tienePermiso } from '../../data/actions'
 import type { Pedido, Usuario } from '../../data/types'
+import { AnularModal } from '../../components/AnularModal'
+import { EditarPedidoModal } from '../../components/EditarPedidoModal'
 import { fmtBs, fmtBsDe, fmtUsd, hora } from '../../lib/format'
 import { usePrint } from '../../components/print'
 import { CierrePrint, CobroPrint, ComandaPrint, TicketCard } from '../../components/Tickets'
@@ -33,6 +35,8 @@ export function Caja({ usuario }: { usuario: Usuario }) {
   })
 
   const [aCobrar, setACobrar] = useState<Pedido | null>(null)
+  const [aEditar, setAEditar] = useState<Pedido | null>(null)
+  const [aAnular, setAAnular] = useState<Pedido | null>(null)
   const [cobradoOk, setCobradoOk] = useState<{ pedido: Pedido; metodo: string; montoBs: number | null; tasa: number } | null>(null)
   const [cierreHecho, setCierreHecho] = useState<string | null>(null)
 
@@ -97,6 +101,14 @@ export function Caja({ usuario }: { usuario: Usuario }) {
                 >
                   Reimprimir comanda
                 </button>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <button className="act" onClick={() => setAEditar(p)}>
+                    Editar
+                  </button>
+                  <button className="act danger" onClick={() => setAAnular(p)}>
+                    Anular
+                  </button>
+                </div>
               </TicketCard>
             ))}
             {enCocina.length === 0 && <div className="none-msg">No hay comandas en cocina.</div>}
@@ -123,9 +135,17 @@ export function Caja({ usuario }: { usuario: Usuario }) {
                       {fmtBsDe(p.totalUsd, db.config.tasaBcv)}
                     </span>
                   </div>
-                  <button className="cobrar" onClick={() => setACobrar(p)}>
-                    Cobrar
-                  </button>
+                  <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                    <button className="uperm-btn" onClick={() => setAEditar(p)}>
+                      Editar
+                    </button>
+                    <button className="uperm-btn danger" onClick={() => setAAnular(p)}>
+                      Anular
+                    </button>
+                    <button className="cobrar" onClick={() => setACobrar(p)}>
+                      Cobrar
+                    </button>
+                  </div>
                 </div>
               ))}
               {porCobrar.length === 0 && <p className="cfg-note">Nada por cobrar por ahora.</p>}
@@ -244,6 +264,22 @@ export function Caja({ usuario }: { usuario: Usuario }) {
           </div>
         </div>
       )}
+
+      {aEditar && (
+        <EditarPedidoModal
+          db={db}
+          pedido={aEditar}
+          usuario={usuario}
+          onClose={() => setAEditar(null)}
+          onGuardado={(nuevo) => {
+            toast(`Pedido #${nuevo.numeroDia} editado`)
+            // Cocina recibe la versión corregida (como al enviar: se imprime sola)
+            if (nuevo.estado === 'cocina') print(<ComandaPrint pedido={nuevo} negocio={db.config.nombreNegocio} />)
+          }}
+        />
+      )}
+
+      {aAnular && <AnularModal pedido={aAnular} usuario={usuario} onClose={() => setAAnular(null)} />}
 
       {aCobrar && (
         <div className="veil on" onClick={(e) => e.target === e.currentTarget && setACobrar(null)}>

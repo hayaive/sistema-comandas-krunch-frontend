@@ -43,7 +43,10 @@ export function TicketCard({
         <span>
           Pedido #{pedido.numeroDia} · {pedido.tomadoPorNombre}
         </span>
-        <span>{hora(pedido.creadoEl)}</span>
+        <span>
+          {pedido.editadoEl ? `Editado ${hora(pedido.editadoEl)} · ` : ''}
+          {hora(pedido.creadoEl)}
+        </span>
       </div>
       <p className="madeby">Hecho por Hayai</p>
       {children}
@@ -88,6 +91,7 @@ export function ComandaPrint({ pedido, negocio }: { pedido: Pedido; negocio: str
       </div>
       <div className="pt-foot">
         Pedido #{pedido.numeroDia} · {pedido.tomadoPorNombre} · {hora(pedido.creadoEl)}
+        {pedido.editadoEl ? ` · EDITADO ${hora(pedido.editadoEl)}` : ''}
       </div>
       <div className="pt-firma">Hecho por Hayai</div>
     </div>
