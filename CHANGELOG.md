@@ -4,6 +4,10 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) · Versiona
 Para publicar una versión: `npm version patch|minor|major --no-git-tag-version` y añade su entrada aquí.
 La versión de `package.json` se muestra en el footer y en la pantalla de acceso.
 
+## [2.2.0] - 2026-12-10
+### Añadido
+- **Eliminar platos** desde Admin → Platos, con confirmación. La API ya lo soportaba (`DELETE /platos/:id`); faltaba el botón. El historial no se toca: cada línea de pedido conserva nombre y precio copiados. Al eliminar, el plato también sale de la cartelera de TV.
+
 ## [2.1.0] - 2026-12-10
 ### Añadido
 - Botón **«Instalar app»** (PWA): en la pantalla de acceso y en el encabezado, para instalar Krunch como app en el móvil o la PC sin pasar por el menú del navegador. En iPhone muestra los pasos de Safari («Añadir a pantalla de inicio»); desaparece cuando la app ya está instalada.
