@@ -8,11 +8,11 @@ import { TasaModal } from './components/TasaModal'
 import { logout, mensajeError, onSesionExpirada, restaurar } from './lib/api'
 import { PrintProvider } from './components/print'
 import { ToastProvider, useToast } from './components/Toast'
-import { IconAdmin, IconCaja, IconMesero, IconSalir, IconTv } from './components/icons'
+import { IconAdmin, IconCaja, IconMesero, IconSalir } from './components/icons'
 import { InstalarApp } from './components/InstalarApp'
 import { Mesero } from './modules/mesero/Mesero'
 import { Caja } from './modules/caja/Caja'
-import { Admin, type AdminTab } from './modules/admin/Admin'
+import { Admin } from './modules/admin/Admin'
 import { Tv } from './modules/tv/Tv'
 
 type Modulo = 'mesero' | 'caja' | 'admin'
@@ -71,16 +71,10 @@ function Shell() {
   ]
   const visibles = modulos.filter((m) => m.visible)
   const [modulo, setModulo] = useState<Modulo>('mesero')
-  const [adminTab, setAdminTab] = useState<AdminTab>('resumen')
   const activo = visibles.some((m) => m.id === modulo) ? modulo : visibles[0]?.id
 
-  // El botón TV lleva a la configuración de la pantalla publicitaria
-  // (Admin → Pantalla TV), no abre la vista /tv en otra pestaña.
-  const enTv = activo === 'admin' && adminTab === 'tv'
-  const irATv = () => {
-    setAdminTab('tv')
-    setModulo('admin')
-  }
+  // Sin botón TV en la navegación: la configuración de la pantalla
+  // publicitaria vive dentro de Admin, en su pestaña «Pantalla TV».
 
   const pendientesCaja = db.pedidos.filter((p) => p.estado === 'cocina' || p.estado === 'cobrar').length
 
@@ -125,17 +119,12 @@ function Shell() {
         )}
         <nav className="pill" id="nav">
           {visibles.map((m) => (
-            <button key={m.id} className={activo === m.id && !(m.id === 'admin' && enTv) ? 'on' : ''} onClick={() => setModulo(m.id)}>
+            <button key={m.id} className={activo === m.id ? 'on' : ''} onClick={() => setModulo(m.id)}>
               {m.icono}
               {m.nombre}
               {m.id === 'caja' && pendientesCaja > 0 && <span className="bdg">{pendientesCaja}</span>}
             </button>
           ))}
-          {tienePermiso(usuario, 'tv') && (
-            <button type="button" className={enTv ? 'on' : ''} onClick={irATv} title="Configurar la pantalla publicitaria">
-              <IconTv /> TV
-            </button>
-          )}
         </nav>
         <span className="user-chip" title={`Permisos: ${usuario.permisos.join(', ')}`}>
           <span className="uava">{usuario.nombre.charAt(0)}</span>
@@ -166,7 +155,7 @@ function Shell() {
         )}
         {db.listo && activo === 'mesero' && <Mesero usuario={usuario} />}
         {db.listo && activo === 'caja' && <Caja usuario={usuario} />}
-        {db.listo && activo === 'admin' && <Admin usuario={usuario} tab={adminTab} onTab={setAdminTab} />}
+        {db.listo && activo === 'admin' && <Admin usuario={usuario} />}
         {db.listo && !activo && (
           <section className="view on">
             <div className="none-msg">Tu usuario no tiene permisos para usar ningún módulo todavía.</div>
@@ -185,17 +174,12 @@ function Shell() {
 
       <nav className="tabbar">
         {visibles.map((m) => (
-          <button key={m.id} className={activo === m.id && !(m.id === 'admin' && enTv) ? 'on' : ''} onClick={() => setModulo(m.id)}>
+          <button key={m.id} className={activo === m.id ? 'on' : ''} onClick={() => setModulo(m.id)}>
             {m.icono}
             {m.nombre}
             {m.id === 'caja' && pendientesCaja > 0 && <span className="bdg">{pendientesCaja}</span>}
           </button>
         ))}
-        {tienePermiso(usuario, 'tv') && (
-          <button type="button" className={enTv ? 'on' : ''} onClick={irATv} title="Configurar la pantalla publicitaria">
-            <IconTv /> TV
-          </button>
-        )}
       </nav>
     </>
   )

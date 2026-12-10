@@ -4,6 +4,11 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) · Versiona
 Para publicar una versión: `npm version patch|minor|major --no-git-tag-version` y añade su entrada aquí.
 La versión de `package.json` se muestra en el footer y en la pantalla de acceso.
 
+## [2.2.1] - 2026-12-10
+### Cambiado
+- El botón **TV** sale de la navegación principal: la configuración de la pantalla publicitaria vive dentro de **Admin → Pantalla TV** (la pestaña ya existía) y tener los dos botones confundía. El módulo Admin se muestra también a quien solo tiene el permiso de TV.
+- El manifest ya referencia los iconos cuadrados subidos a `public/` (192, 512 y maskable) en vez del logo rectangular; el icono de iOS también pasa al cuadrado.
+
 ## [2.2.0] - 2026-12-10
 ### Añadido
 - **Eliminar platos** desde Admin → Platos, con confirmación. La API ya lo soportaba (`DELETE /platos/:id`); faltaba el botón. El historial no se toca: cada línea de pedido conserva nombre y precio copiados. Al eliminar, el plato también sale de la cartelera de TV.
