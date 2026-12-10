@@ -2,10 +2,12 @@ import { useEffect, useState } from 'react'
 import { StoreProvider, useDb } from './data/store'
 import type { Usuario } from './data/types'
 import { tienePermiso } from './data/actions'
+import { hidratar, iniciarSondeo, vaciar } from './data/repo'
 import { Login } from './components/Login'
-import { logout, restaurar } from './lib/api'
+import { TasaModal } from './components/TasaModal'
+import { logout, mensajeError, onSesionExpirada, restaurar } from './lib/api'
 import { PrintProvider } from './components/print'
-import { ToastProvider } from './components/Toast'
+import { ToastProvider, useToast } from './components/Toast'
 import { IconAdmin, IconCaja, IconMesero, IconSalir, IconTv } from './components/icons'
 import { Mesero } from './modules/mesero/Mesero'
 import { Caja } from './modules/caja/Caja'
@@ -18,10 +20,32 @@ function Shell() {
   const db = useDb()
   // Sesión de la API: undefined = comprobando la sesión guardada.
   const [usuario, setUsuario] = useState<Usuario | null | undefined>(undefined)
+  const toast = useToast()
+  const [errorCarga, setErrorCarga] = useState<string | null>(null)
+  const [intento, setIntento] = useState(0)
+  const [tasaAbierta, setTasaAbierta] = useState(false)
 
   useEffect(() => {
     void restaurar().then(setUsuario)
-  }, [])
+    onSesionExpirada(() => {
+      vaciar()
+      setUsuario(null)
+      toast('Tu sesión venció. Inicia sesión de nuevo.')
+    })
+  }, [toast])
+
+  // Con sesión: hidrata el store desde la API y lo mantiene al día.
+  useEffect(() => {
+    if (!usuario) return
+    let vigente = true
+    setErrorCarga(null)
+    hidratar(usuario).catch((e) => vigente && setErrorCarga(mensajeError(e)))
+    const parar = iniciarSondeo()
+    return () => {
+      vigente = false
+      parar()
+    }
+  }, [usuario, intento])
 
   const modulos: { id: Modulo; nombre: string; icono: React.ReactNode; visible: boolean }[] = [
     { id: 'mesero', nombre: 'Mesero', icono: <IconMesero />, visible: tienePermiso(usuario, 'pedidos') },
@@ -54,8 +78,18 @@ function Shell() {
 
   const salir = () => {
     void logout()
+    vaciar()
     setUsuario(null)
   }
+
+  const tasaChip = (
+    <>
+      <small>Tasa BCV</small>
+      <b style={{ fontVariantNumeric: 'tabular-nums' }}>
+        Bs {db.config.tasaBcv.toLocaleString('es-VE', { minimumFractionDigits: 2 })}
+      </b>
+    </>
+  )
 
   return (
     <>
@@ -71,12 +105,13 @@ function Shell() {
         <span className="live">
           <i /> En vivo
         </span>
-        <span className="rate">
-          <small>Tasa BCV</small>
-          <b style={{ fontVariantNumeric: 'tabular-nums' }}>
-            Bs {db.config.tasaBcv.toLocaleString('es-VE', { minimumFractionDigits: 2 })}
-          </b>
-        </span>
+        {tienePermiso(usuario, 'tasa') ? (
+          <button type="button" className="rate" onClick={() => setTasaAbierta(true)} title="Cambiar la tasa BCV">
+            {tasaChip}
+          </button>
+        ) : (
+          <span className="rate">{tasaChip}</span>
+        )}
         <nav className="pill" id="nav">
           {visibles.map((m) => (
             <button key={m.id} className={activo === m.id ? 'on' : ''} onClick={() => setModulo(m.id)}>
@@ -101,15 +136,33 @@ function Shell() {
       </header>
 
       <main>
-        {activo === 'mesero' && <Mesero usuario={usuario} />}
-        {activo === 'caja' && <Caja usuario={usuario} />}
-        {activo === 'admin' && <Admin usuario={usuario} />}
-        {!activo && (
+        {!db.listo && (
+          <section className="view on">
+            <div className="none-msg" role={errorCarga ? 'alert' : 'status'}>
+              {errorCarga ? (
+                <>
+                  No se pudieron cargar los datos: {errorCarga}{' '}
+                  <button type="button" className="uperm-btn" onClick={() => setIntento((n) => n + 1)}>
+                    Reintentar
+                  </button>
+                </>
+              ) : (
+                'Cargando datos…'
+              )}
+            </div>
+          </section>
+        )}
+        {db.listo && activo === 'mesero' && <Mesero usuario={usuario} />}
+        {db.listo && activo === 'caja' && <Caja usuario={usuario} />}
+        {db.listo && activo === 'admin' && <Admin usuario={usuario} />}
+        {db.listo && !activo && (
           <section className="view on">
             <div className="none-msg">Tu usuario no tiene permisos para usar ningún módulo todavía.</div>
           </section>
         )}
       </main>
+
+      {tasaAbierta && <TasaModal onClose={() => setTasaAbierta(false)} />}
 
       <footer className="pagefoot">
         <span>Krunch · Sistema de Comandas — v{__APP_VERSION__}</span>
@@ -138,13 +191,7 @@ function Shell() {
 
 export default function App() {
   // La vista /tv es pública (pantalla del local) y no pide login.
-  if (window.location.pathname === '/tv') {
-    return (
-      <StoreProvider>
-        <Tv />
-      </StoreProvider>
-    )
-  }
+  if (window.location.pathname === '/tv') return <Tv />
   return (
     <StoreProvider>
       <PrintProvider>

@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { useDb } from '../../data/store'
-import { update } from '../../data/repo'
-import type { CarteleraPlantilla } from '../../data/types'
-import { uid } from '../../lib/format'
-import { useToast } from '../../components/Toast'
+import { guardarCartelera } from '../../data/actions'
+import type { Cartelera, CarteleraPlantilla, CarteleraSeccion } from '../../data/types'
+import { useAccion, useToast } from '../../components/Toast'
 import { SubTabs } from '../../components/SubTabs'
 
 /* ADMIN · Pantalla TV (§6.9): EDITOR DE LA CARTELERA DIGITAL, en tres
@@ -12,11 +11,11 @@ import { SubTabs } from '../../components/SubTabs'
    al nivel del módulo «Publicidad» de Guaros Wok, con las ventajas de
    Krunch: precios vivos en $ y Bs con la tasa del día, pantalla de
    pedidos listos y sello AGOTADO. El contenido se arma por SECCIONES
-   ordenables; el diseño es una de 4 plantillas. La vista previa (iframe
-   a /tv) se actualiza sola con cada cambio gracias a la sincronización
-   del repositorio entre documentos del mismo navegador.
+   ordenables; el diseño es una de 4 plantillas. Cada cambio guarda la
+   cartelera completa en la API (PUT /cartelera); la vista previa (iframe
+   a /tv) la lee de la API pública y se refresca sola.
    Regla de sincronía: un plato está en la cartelera ⇔ plato.enTv = true;
-   agregar/quitar aquí mueve también el interruptor «En TV» de Platos. */
+   la API mueve el interruptor «En TV» de Platos al guardar la cartelera. */
 
 const PLANTILLAS: { id: CarteleraPlantilla; nombre: string; desc: string }[] = [
   { id: 'grid', nombre: 'Grid', desc: '6 fotos grandes por pantalla.' },
@@ -56,7 +55,7 @@ function VistaPrevia() {
           />
         </div>
       </div>
-      <p className="cfg-note">Así se ve la cartelera en el televisor; refleja cada cambio al instante.</p>
+      <p className="cfg-note">Así se ve la cartelera en el televisor; refleja los cambios en pocos segundos.</p>
     </div>
   )
 }
@@ -64,15 +63,18 @@ function VistaPrevia() {
 export function PantallaTv() {
   const db = useDb()
   const toast = useToast()
+  const { ocupado, run } = useAccion()
   const [ayuda, setAyuda] = useState(false)
   const [busca, setBusca] = useState('')
   const [filtroCat, setFiltroCat] = useState('todas')
-  const [destinoId, setDestinoId] = useState<string | null>(null)
+  // Por índice: la API reasigna los ids de las secciones en cada guardado.
+  const [destinoIdx, setDestinoIdx] = useState(0)
   const [vista, setVista] = useState<'contenido' | 'diseno' | 'preview'>('contenido')
 
   const cart = db.config.cartelera
   const secciones = cart.secciones
-  const destino = secciones.find((s) => s.id === destinoId) ?? secciones[0]
+  const destinoI = destinoIdx < secciones.length ? destinoIdx : 0
+  const destino = secciones[destinoI]
   const enCartelera = new Set(secciones.flatMap((s) => s.platoIds))
   const categorias = [...db.categorias].sort((a, b) => a.orden - b.orden)
   const catNombre = (id: string) => categorias.find((c) => c.id === id)?.nombre ?? ''
@@ -83,24 +85,27 @@ export function PantallaTv() {
       p.nombre.toLowerCase().includes(busca.trim().toLowerCase()),
   )
 
-  /* --- mutaciones (todas vía update(), con la sincronía de enTv) --- */
+  /* --- mutaciones: cada una guarda la cartelera completa en la API --- */
+
+  const guardar = (c: Cartelera, ok?: string) => run(() => guardarCartelera(c), ok)
+  /** Copia de las secciones para modificarla sin tocar el snapshot. */
+  const conSecciones = (fn: (secs: CarteleraSeccion[]) => void): Cartelera => {
+    const secs = secciones.map((s) => ({ ...s, platoIds: [...s.platoIds] }))
+    fn(secs)
+    return { ...cart, secciones: secs }
+  }
 
   const agregarPlato = (platoId: string) => {
     if (!destino) {
       toast('Primero crea una sección en «Orden de la cartelera»')
       return
     }
+    if (enCartelera.has(platoId)) return
     const nombre = db.platos.find((p) => p.id === platoId)?.nombre
-    update((d) => {
-      const c = d.config.cartelera
-      if (c.secciones.some((s) => s.platoIds.includes(platoId))) return
-      const sec = c.secciones.find((s) => s.id === destino.id) ?? c.secciones[0]
-      if (!sec) return
-      sec.platoIds.push(platoId)
-      const plato = d.platos.find((p) => p.id === platoId)
-      if (plato) plato.enTv = true
-    })
-    toast(`«${nombre}» agregado a la sección «${destino.titulo || 'sin título'}»`)
+    void guardar(
+      conSecciones((secs) => secs[destinoI].platoIds.push(platoId)),
+      `«${nombre}» agregado a la sección «${destino.titulo}»`,
+    )
   }
 
   const agregarCategoria = () => {
@@ -115,82 +120,46 @@ export function PantallaTv() {
       toast('No hay platos nuevos para agregar de esa selección')
       return
     }
-    update((d) => {
-      const c = d.config.cartelera
-      const sec = c.secciones.find((s) => s.id === destino.id) ?? c.secciones[0]
-      if (!sec) return
-      for (const id of candidatos) {
-        if (c.secciones.some((s) => s.platoIds.includes(id))) continue
-        sec.platoIds.push(id)
-        const plato = d.platos.find((p) => p.id === id)
-        if (plato) plato.enTv = true
-      }
-    })
-    toast(`${candidatos.length} plato(s) agregados a «${destino.titulo || 'sin título'}»`)
+    void guardar(
+      conSecciones((secs) => secs[destinoI].platoIds.push(...candidatos)),
+      `${candidatos.length} plato(s) agregados a «${destino.titulo}»`,
+    )
   }
 
-  const quitarPlato = (seccionId: string, platoId: string) => {
-    update((d) => {
-      const c = d.config.cartelera
-      const sec = c.secciones.find((s) => s.id === seccionId)
-      if (sec) sec.platoIds = sec.platoIds.filter((id) => id !== platoId)
-      if (!c.secciones.some((s) => s.platoIds.includes(platoId))) {
-        const plato = d.platos.find((p) => p.id === platoId)
-        if (plato) plato.enTv = false
-      }
-    })
-  }
+  const quitarPlato = (si: number, platoId: string) =>
+    void guardar(conSecciones((secs) => (secs[si].platoIds = secs[si].platoIds.filter((id) => id !== platoId))))
 
-  const moverPlato = (seccionId: string, indice: number, dir: -1 | 1) => {
-    update((d) => {
-      const sec = d.config.cartelera.secciones.find((s) => s.id === seccionId)
-      if (!sec) return
-      const j = indice + dir
-      if (j < 0 || j >= sec.platoIds.length) return
-      const tmp = sec.platoIds[indice]
-      sec.platoIds[indice] = sec.platoIds[j]
-      sec.platoIds[j] = tmp
-    })
-  }
+  const moverPlato = (si: number, indice: number, dir: -1 | 1) =>
+    void guardar(
+      conSecciones((secs) => {
+        const ids = secs[si].platoIds
+        const j = indice + dir
+        if (j < 0 || j >= ids.length) return
+        ;[ids[indice], ids[j]] = [ids[j], ids[indice]]
+      }),
+    )
 
-  const moverSeccion = (indice: number, dir: -1 | 1) => {
-    update((d) => {
-      const secs = d.config.cartelera.secciones
-      const j = indice + dir
-      if (j < 0 || j >= secs.length) return
-      const tmp = secs[indice]
-      secs[indice] = secs[j]
-      secs[j] = tmp
-    })
-  }
+  const moverSeccion = (indice: number, dir: -1 | 1) =>
+    void guardar(
+      conSecciones((secs) => {
+        const j = indice + dir
+        if (j < 0 || j >= secs.length) return
+        ;[secs[indice], secs[j]] = [secs[j], secs[indice]]
+      }),
+    )
 
-  const quitarSeccion = (seccionId: string) => {
-    update((d) => {
-      const c = d.config.cartelera
-      const sec = c.secciones.find((s) => s.id === seccionId)
-      const ids = sec ? [...sec.platoIds] : []
-      c.secciones = c.secciones.filter((s) => s.id !== seccionId)
-      for (const id of ids) {
-        if (!c.secciones.some((s) => s.platoIds.includes(id))) {
-          const plato = d.platos.find((p) => p.id === id)
-          if (plato) plato.enTv = false
-        }
-      }
-    })
-    if (destinoId === seccionId) setDestinoId(null)
-    toast('Sección eliminada de la cartelera')
+  const quitarSeccion = (si: number) => {
+    if (destinoI === si) setDestinoIdx(0)
+    void guardar(conSecciones((secs) => secs.splice(si, 1)), 'Sección eliminada de la cartelera')
   }
 
   const nuevaSeccion = () => {
-    const id = uid()
-    update((d) => {
-      d.config.cartelera.secciones.push({ id, titulo: '', platoIds: [] })
-    })
-    setDestinoId(id)
+    setDestinoIdx(secciones.length)
+    // La API exige título: nace con uno editable.
+    void guardar(conSecciones((secs) => secs.push({ id: `nueva-${secs.length}`, titulo: 'Nueva sección', platoIds: [] })))
   }
 
-  const setCart = (fn: (c: typeof cart) => void) =>
-    update((d) => fn(d.config.cartelera))
+  const setCart = (parche: Partial<Cartelera>) => void guardar({ ...cart, ...parche })
 
   return (
     <>
@@ -202,7 +171,11 @@ export function PantallaTv() {
             <input
               type="checkbox"
               checked={db.config.tvActiva}
-              onChange={(e) => update((d) => { d.config.tvActiva = e.target.checked })}
+              disabled={ocupado}
+              onChange={(e) => {
+                const on = e.target.checked
+                void run(() => guardarCartelera(cart, on), on ? 'TV encendida' : 'TV apagada')
+              }}
             />
             <i />
           </span>
@@ -259,7 +232,7 @@ export function PantallaTv() {
               </button>
             </div>
             <p className="cfg-note" style={{ margin: '0 0 8px' }}>
-              Se agrega a: <b>{destino ? (destino.titulo || 'Sección sin título') : '— crea primero una sección —'}</b>{' '}
+              Se agrega a: <b>{destino ? destino.titulo : '— crea primero una sección —'}</b>{' '}
               (toca una sección a la derecha para cambiar el destino)
             </p>
             <div className="box-scroll">
@@ -275,7 +248,7 @@ export function PantallaTv() {
                     <button
                       type="button"
                       className="pick-add"
-                      disabled={ya}
+                      disabled={ya || ocupado}
                       onClick={() => agregarPlato(p.id)}
                       title={ya ? 'Ya está en la cartelera' : 'Agregar a la cartelera'}
                       aria-label={ya ? `${p.nombre} ya está en la cartelera` : `Agregar ${p.nombre} a la cartelera`}
@@ -296,34 +269,35 @@ export function PantallaTv() {
               {secciones.map((s, si) => (
                 <div
                   key={s.id}
-                  className={`sec-block ${destino?.id === s.id ? 'sel' : ''}`}
-                  onClick={() => setDestinoId(s.id)}
+                  className={`sec-block ${destinoI === si ? 'sel' : ''}`}
+                  onClick={() => setDestinoIdx(si)}
                 >
                   <div className="sec-head">
                     <input
-                      value={s.titulo}
+                      defaultValue={s.titulo}
+                      key={`${s.id}-${s.titulo}`}
                       placeholder="Título de sección (ej.: Platos premium)"
                       aria-label="Título de la sección"
-                      onChange={(e) =>
-                        setCart((c) => {
-                          const sec = c.secciones.find((x) => x.id === s.id)
-                          if (sec) sec.titulo = e.target.value
-                        })
-                      }
+                      maxLength={60}
+                      onBlur={(e) => {
+                        const v = e.target.value.trim()
+                        if (!v) e.target.value = s.titulo
+                        else if (v !== s.titulo) void guardar(conSecciones((secs) => (secs[si].titulo = v)), 'Título guardado')
+                      }}
                     />
-                    <button type="button" className="uperm-btn" disabled={si === 0} onClick={() => moverSeccion(si, -1)} title="Subir sección">
+                    <button type="button" className="uperm-btn" disabled={si === 0 || ocupado} onClick={() => moverSeccion(si, -1)} title="Subir sección">
                       ↑
                     </button>
                     <button
                       type="button"
                       className="uperm-btn"
-                      disabled={si === secciones.length - 1}
+                      disabled={si === secciones.length - 1 || ocupado}
                       onClick={() => moverSeccion(si, 1)}
                       title="Bajar sección"
                     >
                       ↓
                     </button>
-                    <button type="button" className="uperm-btn" onClick={() => quitarSeccion(s.id)}>
+                    <button type="button" className="uperm-btn" disabled={ocupado} onClick={() => quitarSeccion(si)}>
                       Quitar sección
                     </button>
                   </div>
@@ -336,19 +310,19 @@ export function PantallaTv() {
                           {plato.nombre}
                           {!plato.disponible && <span style={{ color: 'var(--mut)' }}> · no disponible</span>}
                         </span>
-                        <button type="button" className="uperm-btn" disabled={pi === 0} onClick={() => moverPlato(s.id, pi, -1)} title="Subir">
+                        <button type="button" className="uperm-btn" disabled={pi === 0 || ocupado} onClick={() => moverPlato(si, pi, -1)} title="Subir">
                           ↑
                         </button>
                         <button
                           type="button"
                           className="uperm-btn"
-                          disabled={pi === s.platoIds.length - 1}
-                          onClick={() => moverPlato(s.id, pi, 1)}
+                          disabled={pi === s.platoIds.length - 1 || ocupado}
+                          onClick={() => moverPlato(si, pi, 1)}
                           title="Bajar"
                         >
                           ↓
                         </button>
-                        <button type="button" className="uperm-btn" onClick={() => quitarPlato(s.id, pid)} title="Quitar de la cartelera">
+                        <button type="button" className="uperm-btn" disabled={ocupado} onClick={() => quitarPlato(si, pid)} title="Quitar de la cartelera">
                           ×
                         </button>
                       </div>
@@ -363,7 +337,7 @@ export function PantallaTv() {
                 <p className="cfg-note">La cartelera no tiene secciones: crea la primera con el botón de abajo.</p>
               )}
             </div>
-            <button type="button" className="addbtn-inline" onClick={nuevaSeccion}>
+            <button type="button" className="addbtn-inline" disabled={ocupado} onClick={nuevaSeccion}>
               + Nueva sección
             </button>
           </div>
@@ -381,7 +355,8 @@ export function PantallaTv() {
                   type="button"
                   className={`tpl-opt ${cart.plantilla === t.id ? 'on' : ''}`}
                   aria-pressed={cart.plantilla === t.id}
-                  onClick={() => setCart((c) => { c.plantilla = t.id })}
+                  disabled={ocupado}
+                  onClick={() => setCart({ plantilla: t.id })}
                 >
                   <b>{t.nombre}</b>
                   <span>{t.desc}</span>
@@ -396,8 +371,10 @@ export function PantallaTv() {
                 <label>
                   Título de la cartelera
                   <input
-                    value={cart.titulo}
-                    onChange={(e) => setCart((c) => { c.titulo = e.target.value })}
+                    defaultValue={cart.titulo}
+                    key={cart.titulo}
+                    maxLength={80}
+                    onBlur={(e) => e.target.value !== cart.titulo && setCart({ titulo: e.target.value })}
                     placeholder="NUESTRO MENÚ"
                   />
                 </label>
@@ -405,7 +382,8 @@ export function PantallaTv() {
                   Segundos por pantalla
                   <select
                     value={cart.segundosPorPantalla}
-                    onChange={(e) => setCart((c) => { c.segundosPorPantalla = Number(e.target.value) })}
+                    disabled={ocupado}
+                    onChange={(e) => setCart({ segundosPorPantalla: Number(e.target.value) })}
                   >
                     {SEGUNDOS.map((s) => (
                       <option key={s} value={s}>
@@ -420,7 +398,8 @@ export function PantallaTv() {
                     <input
                       type="checkbox"
                       checked={cart.mostrarPrecios}
-                      onChange={(e) => setCart((c) => { c.mostrarPrecios = e.target.checked })}
+                      disabled={ocupado}
+                      onChange={(e) => setCart({ mostrarPrecios: e.target.checked })}
                     />
                     <i />
                   </span>
@@ -431,7 +410,8 @@ export function PantallaTv() {
                     <input
                       type="checkbox"
                       checked={cart.incluirPedidosListos}
-                      onChange={(e) => setCart((c) => { c.incluirPedidosListos = e.target.checked })}
+                      disabled={ocupado}
+                      onChange={(e) => setCart({ incluirPedidosListos: e.target.checked })}
                     />
                     <i />
                   </span>

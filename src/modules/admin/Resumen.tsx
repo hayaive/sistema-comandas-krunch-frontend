@@ -13,13 +13,13 @@ import { SubTabs } from '../../components/SubTabs'
 export function Resumen({ usuario }: { usuario: Usuario }) {
   const db = useDb()
   const puedeCifras = tienePermiso(usuario, 'cifras')
-  const jornada = db.config.jornadaActual
 
   const [aAnular, setAAnular] = useState<Pedido | null>(null)
   const [vista, setVista] = useState<'ventas' | 'cobros' | 'anulaciones' | 'cierres'>('ventas')
 
-  const pagosHoy = db.pagos.filter((pg) => db.pedidos.find((p) => p.id === pg.pedidoId)?.jornada === jornada)
-  const pedidosHoy = db.pedidos.filter((p) => p.jornada === jornada)
+  // La API devuelve pedidos y cobros de la jornada abierta (con `cifras`, todos los pedidos).
+  const pagosHoy = db.pagos
+  const pedidosHoy = db.pedidos
   const vendidoHoy = pagosHoy.reduce((s, p) => s + p.montoUsd, 0)
   const enCocina = pedidosHoy.filter((p) => p.estado === 'cocina').length
   const porCobrarUsd = pedidosHoy
@@ -143,7 +143,7 @@ export function Resumen({ usuario }: { usuario: Usuario }) {
                       return (
                         <tr key={pg.id}>
                           <td>{hora(pg.creadoEl)}</td>
-                          <td>#{ped?.numeroDia ?? '—'}</td>
+                          <td>#{pg.numeroDia}</td>
                           <td>{ped?.items.reduce((s, i) => s + i.cantidad, 0) ?? 0}</td>
                           <td>
                             <span className="chip">{pg.metodoNombre}</span>
@@ -241,7 +241,7 @@ export function Resumen({ usuario }: { usuario: Usuario }) {
                     </tr>
                   </thead>
                   <tbody>
-                    {[...db.cierres].reverse().map((c) => (
+                    {db.cierres.map((c) => (
                       <tr key={c.id}>
                         <td>{c.fecha}</td>
                         <td className="r">

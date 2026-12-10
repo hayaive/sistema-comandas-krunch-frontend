@@ -59,7 +59,7 @@ export function Admin({ usuario }: { usuario: Usuario }) {
       )}
       {activa === 'platos' && (
         <div className="asub on">
-          <Platos />
+          <Platos usuario={usuario} />
         </div>
       )}
       {activa === 'usuarios' && (

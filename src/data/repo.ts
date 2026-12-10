@@ -1,98 +1,295 @@
 /* ==========================================================================
-   Capa de datos — repositorio.
-   Implementación LOCAL por defecto: toda la base vive en localStorage y la
-   app corre sin cuentas ni servidor. Las vistas se actualizan al instante
-   entre módulos (pub/sub) y entre pestañas/equipos del mismo navegador
-   (evento `storage`: así la TV abierta en otra pestaña refleja cambios).
-   Al desplegar con Supabase se implementa esta misma interfaz contra las
-   tablas de supabase/migrations/ (ver README) sin tocar los módulos.
+   Capa de datos — store en memoria hidratado desde la API.
+   La base de datos (vía API) es la única fuente de verdad: aquí solo se
+   guarda el último snapshot que devolvió el servidor, se mapea la forma de
+   la API a los tipos del frontend (adaptadores) y se notifica a las vistas.
+   Nada de negocio se guarda en el navegador.
+   Cada recurso se pide solo si el permiso del usuario lo permite (la API
+   respondería 403); si no, queda vacío.
    ========================================================================== */
-import type { DB } from './types'
-import { buildSeed } from './seed'
+import type {
+  Cartelera, Categoria, Cierre, DB, MetodoPago, Pago, Pedido, PedidoEstado, Permiso, Plato, Rol,
+  TasaHistorial, Usuario,
+} from './types'
+import { api, todas } from '../lib/api'
 
-const KEY = 'krunch-db-v1'
+// La base vivía en localStorage hasta v1.2: se limpia la clave vieja al arrancar.
+try {
+  localStorage.removeItem('krunch-db-v1')
+} catch {
+  /* sin acceso a localStorage: nada que limpiar */
+}
 
-let current: DB | null = null
+/* --------------------------- adaptadores API → UI --------------------------- */
+
+type Ref = { id: string; nombre: string } | null
+const nombreDe = (r: Ref | string | null | undefined): string | null =>
+  r == null ? null : typeof r === 'string' ? r : r.nombre
+
+export interface PedidoApi {
+  id: string
+  jornadaNumero: number
+  numeroDia: number
+  estado: PedidoEstado
+  tipo: Pedido['tipo']
+  referencia: string
+  notaGeneral: string
+  totalUsd: number
+  creadoEl: string
+  listoEl: string | null
+  cobradoEl: string | null
+  motivoAnulacion: string | null
+  tomadoPor: Ref
+  anuladoPor: Ref
+  editadoEn?: string | null
+  editadoPor?: Ref | string | null
+  items: Pedido['items']
+}
+export const aPedido = (p: PedidoApi): Pedido => ({
+  id: p.id,
+  numeroDia: p.numeroDia,
+  jornada: p.jornadaNumero,
+  estado: p.estado,
+  tipo: p.tipo,
+  referencia: p.referencia,
+  notaGeneral: p.notaGeneral,
+  tomadoPorId: p.tomadoPor?.id ?? '',
+  tomadoPorNombre: p.tomadoPor?.nombre ?? '',
+  totalUsd: p.totalUsd,
+  creadoEl: p.creadoEl,
+  listoEl: p.listoEl,
+  cobradoEl: p.cobradoEl,
+  anuladoPor: nombreDe(p.anuladoPor),
+  motivoAnulacion: p.motivoAnulacion,
+  editadoEl: p.editadoEn ?? null,
+  editadoPor: nombreDe(p.editadoPor),
+  items: p.items,
+})
+
+export interface PagoApi {
+  id: string
+  pedidoId: string
+  numeroDia: number
+  metodo: { id: string; nombre: string; moneda: 'usd' | 'bs' }
+  montoUsd: number
+  montoBs: number | null
+  tasaBcv: number
+  cobradoPor: Ref
+  creadoEl: string
+}
+export const aPago = (p: PagoApi): Pago => ({
+  id: p.id,
+  pedidoId: p.pedidoId,
+  numeroDia: p.numeroDia,
+  metodoId: p.metodo.id,
+  metodoNombre: p.metodo.nombre,
+  montoUsd: p.montoUsd,
+  montoBs: p.montoBs,
+  tasaBcv: p.tasaBcv,
+  cobradoPor: nombreDe(p.cobradoPor) ?? '',
+  creadoEl: p.creadoEl,
+})
+
+export interface CierreApi {
+  id: string
+  numero: number
+  cerradaEl: string
+  fecha: string
+  cerradaPor: Ref
+  totalUsd: number
+  numPedidos: number
+  ticketPromedio: number
+  desglose: { metodo: string; cantidad: number; montoUsd: number; montoBs: number | null }[]
+}
+export const aCierre = (c: CierreApi): Cierre => ({
+  id: c.id,
+  jornada: c.numero,
+  fecha: c.fecha,
+  totalUsd: c.totalUsd,
+  numPedidos: c.numPedidos,
+  ticketPromedio: c.ticketPromedio,
+  desgloseMetodos: c.desglose.map((d) => ({ ...d, montoBs: d.montoBs ?? 0 })),
+  cerradoPor: nombreDe(c.cerradaPor) ?? '',
+  creadoEl: c.cerradaEl,
+})
+
+interface TasaApi {
+  id: string
+  tasa: number
+  creadoEl: string
+  cambiadoPor: Ref | string
+  tasaAnterior?: number | null
+  /** 'semilla' | 'manual' | 'bcv'; si no viene, se trata como manual. */
+  origen?: string | null
+}
+const aTasa = (t: TasaApi): TasaHistorial => ({
+  id: t.id,
+  origen: t.origen === 'bcv' || t.origen === 'semilla' ? t.origen : 'manual',
+  tasaAnterior: t.tasaAnterior ?? null,
+  tasaNueva: t.tasa,
+  cambiadoPor: nombreDe(t.cambiadoPor),
+  creadoEl: t.creadoEl,
+})
+
+export type CarteleraApi = Cartelera & { tvActiva: boolean }
+
+interface UsuarioApi {
+  id: string
+  username: string
+  nombre: string
+  activo: boolean
+  creadoEl: string
+  rol: { id: string; nombre: string }
+  ultimaSesion: string | null
+}
+
+/* ------------------------------- el store ------------------------------- */
+
+const vacia = (): DB => ({
+  listo: false,
+  categorias: [],
+  platos: [],
+  pedidos: [],
+  pagos: [],
+  cierres: [],
+  tasaHistorial: [],
+  usuarios: [],
+  roles: [],
+  metodos: [],
+  config: {
+    nombreNegocio: 'Krunch',
+    datosTicket: '',
+    tasaBcv: 0,
+    ticketAnchoMm: 80,
+    tvActiva: true,
+    cartelera: {
+      plantilla: 'grid',
+      titulo: '',
+      mostrarPrecios: true,
+      incluirPedidosListos: true,
+      segundosPorPantalla: 9,
+      secciones: [],
+    },
+  },
+  tasaVigente: null,
+  vivos: null,
+})
+
+let current: DB = vacia()
+let perms = new Set<Permiso>()
 const listeners = new Set<() => void>()
+const puede = (...ps: Permiso[]) => ps.some((p) => perms.has(p))
 
-function persist(db: DB) {
-  localStorage.setItem(KEY, JSON.stringify(db))
-}
-
-export function loadDb(): DB {
-  if (current) return current
-  try {
-    const raw = localStorage.getItem(KEY)
-    if (raw) {
-      const parsed = JSON.parse(raw) as DB
-      if (parsed && parsed.version === 1) {
-        // Migración suave: bases guardadas antes de la cartelera digital
-        // reciben la cartelera por defecto SIN tocar ningún dato del usuario.
-        if (!parsed.config.cartelera) {
-          parsed.config.cartelera = buildSeed().config.cartelera
-          persist(parsed)
-        }
-        current = parsed
-        return current
-      }
-    }
-  } catch {
-    /* datos corruptos: se repone la semilla */
-  }
-  current = buildSeed()
-  persist(current)
-  return current
-}
-
-export function getSnapshot(): DB {
-  return loadDb()
-}
+export const getSnapshot = (): DB => current
 
 export function subscribe(fn: () => void): () => void {
   listeners.add(fn)
   return () => listeners.delete(fn)
 }
 
-function emit() {
+/** Aplica al snapshot lo que devolvió el servidor y notifica a las vistas. */
+export function aplicar(parche: Partial<DB> | ((db: DB) => Partial<DB>)): void {
+  const p = typeof parche === 'function' ? parche(current) : parche
+  current = { ...current, ...p, config: { ...current.config, ...p.config } }
   listeners.forEach((fn) => fn())
 }
 
-/** Aplica una mutación, persiste y notifica a todas las vistas. */
-export function update(mutator: (db: DB) => void): DB {
-  const db = loadDb()
-  mutator(db)
-  persist(db)
-  // Nueva referencia para que React detecte el cambio.
-  current = { ...db }
-  emit()
-  return current
-}
+const contarVivos = (pedidos: Pedido[]) => ({
+  cocina: pedidos.filter((p) => p.estado === 'cocina').length,
+  cobrar: pedidos.filter((p) => p.estado === 'cobrar').length,
+})
 
-/** Restablece la base a la semilla (útil en pruebas; no se expone en la UI). */
-export function resetDb(): DB {
-  current = buildSeed()
-  persist(current)
-  emit()
-  return current
-}
-
-// Sincronización entre pestañas (Mesero ↔ Caja ↔ TV en el mismo equipo).
-if (typeof window !== 'undefined') {
-  window.addEventListener('storage', (e) => {
-    if (e.key === KEY && e.newValue) {
-      try {
-        current = JSON.parse(e.newValue) as DB
-        emit()
-      } catch {
-        /* se ignora un valor inválido */
-      }
+/** Cómo se carga cada recurso desde la API. */
+const cargas = {
+  catalogo: async (): Promise<Partial<DB>> => {
+    const [categorias, platos] = await Promise.all([todas<Categoria>('/categorias'), todas<Plato>('/platos')])
+    return { categorias, platos }
+  },
+  pedidos: async (): Promise<Partial<DB>> => {
+    if (puede('cifras', 'cocina', 'cobrar')) {
+      // Con cifras: todos los de la jornada actual (Resumen). Si no, el tablero vivo.
+      const pedidos = (await todas<PedidoApi>(puede('cifras') ? '/pedidos' : '/cocina/pedidos')).map(aPedido)
+      return { pedidos, vivos: contarVivos(pedidos) }
     }
+    if (puede('pedidos')) {
+      // El Mesero no puede listar pedidos: toma los números vivos de la vista pública de la TV.
+      const tv = await api.publico<{ pedidos?: { enCocina: number[]; listos: number[] } | null }>('/tv')
+      return { vivos: tv.pedidos ? { cocina: tv.pedidos.enCocina.length, cobrar: tv.pedidos.listos.length } : null }
+    }
+    return {}
+  },
+  pagos: async (): Promise<Partial<DB>> =>
+    puede('cobrar', 'cierre', 'cifras') ? { pagos: (await todas<PagoApi>('/pagos')).map(aPago) } : {},
+  // ponytail: solo los últimos 100 cierres / cambios de tasa; paginar en la UI si el historial importa más atrás.
+  cierres: async (): Promise<Partial<DB>> =>
+    puede('cierre', 'cifras') ? { cierres: (await todas<CierreApi>('/jornadas/cierres', 100)).map(aCierre) } : {},
+  tasa: async (): Promise<Partial<DB>> => {
+    const t = aTasa(await api.get<TasaApi>('/tasa'))
+    return { tasaVigente: t, config: { tasaBcv: t.tasaNueva } as DB['config'] }
+  },
+  tasaHistorial: async (): Promise<Partial<DB>> =>
+    puede('tasa') ? { tasaHistorial: (await todas<TasaApi>('/tasa/historial', 100)).map(aTasa) } : {},
+  metodos: async (): Promise<Partial<DB>> => ({ metodos: await todas<MetodoPago>('/metodos-pago') }),
+  config: async (): Promise<Partial<DB>> => {
+    const c = await api.get<Pick<DB['config'], 'nombreNegocio' | 'datosTicket' | 'ticketAnchoMm'>>('/configuracion')
+    return { config: c as DB['config'] }
+  },
+  cartelera: async (): Promise<Partial<DB>> => (puede('tv') ? carteleraAParche(await api.get<CarteleraApi>('/cartelera')) : {}),
+  usuarios: async (): Promise<Partial<DB>> => {
+    if (!puede('usuarios')) return {}
+    const [roles, usuarios] = await Promise.all([todas<Rol>('/roles'), todas<UsuarioApi>('/usuarios')])
+    const permisosDe = new Map(roles.map((r) => [r.id, r.permisos]))
+    return { roles, usuarios: usuarios.map((u): Usuario => ({ ...u, permisos: permisosDe.get(u.rol.id) ?? [] })) }
+  },
+}
+export type Recurso = keyof typeof cargas
+
+export const carteleraAParche = ({ tvActiva, ...cartelera }: CarteleraApi): Partial<DB> => ({
+  config: { tvActiva, cartelera } as DB['config'],
+})
+
+/* Un sondeo lento no debe pisar una recarga más nueva del mismo recurso. */
+const seq: Partial<Record<Recurso, number>> = {}
+async function cargar(r: Recurso): Promise<Partial<DB>> {
+  const n = (seq[r] = (seq[r] ?? 0) + 1)
+  const parche = await cargas[r]()
+  return seq[r] === n ? parche : {}
+}
+
+/** Vuelve a pedir esos recursos a la API y los aplica juntos. */
+export async function refrescar(...recursos: Recurso[]): Promise<void> {
+  const parches = await Promise.all(recursos.map(cargar))
+  aplicar((db) => {
+    const p = Object.assign({}, ...parches) as Partial<DB>
+    p.config = Object.assign({}, db.config, ...parches.map((x) => x.config ?? {}))
+    return p
   })
 }
 
-/** SHA-256 hexadecimal de un PIN (Web Crypto; localhost es contexto seguro). */
-export async function hashPin(pin: string): Promise<string> {
-  const data = new TextEncoder().encode(pin)
-  const digest = await crypto.subtle.digest('SHA-256', data)
-  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('')
+/** Primera carga tras el login (o al restaurar la sesión). */
+export async function hidratar(usuario: Usuario): Promise<void> {
+  perms = new Set(usuario.permisos)
+  await refrescar(...(Object.keys(cargas) as Recurso[]))
+  aplicar({ listo: true })
+}
+
+/** Al cerrar sesión: no queda nada del negocio en memoria. */
+export function vaciar(): void {
+  perms = new Set()
+  aplicar(vacia())
+}
+
+/** Mantiene al día lo que cambia desde otros equipos. */
+export function iniciarSondeo(): () => void {
+  // ponytail: polling cada 8 s de las listas operativas (pedidos, pagos, tasa). El upgrade es SSE/websocket desde la API.
+  const t = setInterval(() => {
+    if (document.hidden) return
+    const antes = current.tasaVigente?.id
+    void refrescar('pedidos', 'pagos', 'tasa')
+      .then(() => (current.tasaVigente?.id !== antes ? refrescar('tasaHistorial') : undefined))
+      .catch(() => {
+        /* sin conexión: se reintenta en el próximo ciclo */
+      })
+  }, 8000)
+  return () => clearInterval(t)
 }

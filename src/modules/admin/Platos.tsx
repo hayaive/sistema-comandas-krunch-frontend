@@ -1,10 +1,9 @@
 import { useState } from 'react'
 import { useDb } from '../../data/store'
-import { update } from '../../data/repo'
-import { guardarPlato } from '../../data/actions'
-import type { Plato } from '../../data/types'
-import { uid } from '../../lib/format'
-import { useToast } from '../../components/Toast'
+import { getSnapshot } from '../../data/repo'
+import { guardarCartelera, guardarCategoria, guardarPlato, intercambiarCategorias, tienePermiso } from '../../data/actions'
+import type { Plato, Usuario } from '../../data/types'
+import { useAccion, useToast } from '../../components/Toast'
 import { SubTabs } from '../../components/SubTabs'
 
 /* ADMIN · Platos (§6.5): sub-pestañas Menú · Categorías. En «Menú», buscador,
@@ -18,9 +17,21 @@ const FOTOS_SEMILLA = [
   '/platos/plato-malta.jpg', '/platos/plato-refresco.jpg', '/platos/plato-jugo.jpg',
 ]
 
-export function Platos() {
+/** Pone o quita un plato de la cartelera (la API sincroniza `enTv` al guardarla):
+    encender lo suma a la PRIMERA sección si no está en ninguna; apagar lo quita de todas (§6.9). */
+function carteleraCon(platoId: string, on: boolean) {
+  const c = getSnapshot().config.cartelera
+  if (!on) return { ...c, secciones: c.secciones.map((s) => ({ ...s, platoIds: s.platoIds.filter((id) => id !== platoId) })) }
+  if (c.secciones.some((s) => s.platoIds.includes(platoId))) return c
+  return { ...c, secciones: c.secciones.map((s, i) => (i === 0 ? { ...s, platoIds: [...s.platoIds, platoId] } : s)) }
+}
+
+export function Platos({ usuario }: { usuario: Usuario }) {
   const db = useDb()
   const toast = useToast()
+  const { ocupado, run } = useAccion()
+  // Con permiso de TV, el interruptor «TV» también mueve la cartelera; sin él, solo marca el plato.
+  const conTv = tienePermiso(usuario, 'tv') && db.config.cartelera.secciones.length > 0
   const [busca, setBusca] = useState('')
   const [filtroCat, setFiltroCat] = useState('todas')
   const [formAbierto, setFormAbierto] = useState(false)
@@ -57,68 +68,28 @@ export function Platos() {
     setFormAbierto(true)
   }
 
-  /* Subir la foto REAL del plato desde la ficha (pedido de Elis el 2026-12-09):
-     se lee el archivo, se reduce a máx. 900 px y se guarda como JPEG dentro
-     del propio plato (data URL) — funciona 100 % local, sin servidor, y la
-     foto queda ligera para que la base local no se llene. */
-  const subirFoto = (file: File | undefined) => {
-    if (!file) return
-    const url = URL.createObjectURL(file)
-    const img = new Image()
-    img.onload = () => {
-      URL.revokeObjectURL(url)
-      const MAX = 900
-      const escala = Math.min(1, MAX / Math.max(img.width, img.height))
-      const canvas = document.createElement('canvas')
-      canvas.width = Math.max(1, Math.round(img.width * escala))
-      canvas.height = Math.max(1, Math.round(img.height * escala))
-      const cx = canvas.getContext('2d')
-      if (!cx) return
-      cx.drawImage(img, 0, 0, canvas.width, canvas.height)
-      setFotoUrl(canvas.toDataURL('image/jpeg', 0.82))
-      toast('Foto cargada — se guarda al guardar el plato')
-    }
-    img.onerror = () => {
-      URL.revokeObjectURL(url)
-      toast('Ese archivo no se pudo leer como imagen')
-    }
-    img.src = url
-  }
-
-  const guardar = (e: React.FormEvent) => {
+  const guardar = async (e: React.FormEvent) => {
     e.preventDefault()
-    const precioNum = parseFloat(precio.replace(',', '.'))
-    if (!nombre.trim() || !precioNum || precioNum <= 0 || !categoriaId) {
+    const precioNum = Math.round(Number(precio.replace(',', '.')) * 100) / 100
+    if (!nombre.trim() || !(precioNum > 0) || !categoriaId) {
       toast('Completa nombre, categoría y un precio válido')
       return
     }
-    if (editando) {
-      guardarPlato({ ...editando, nombre: nombre.trim(), categoriaId, precioUsd: precioNum, fotoUrl })
-      toast(`«${nombre.trim()}» actualizado — ya se ve en el Mesero`)
-    } else {
-      const nuevoId = uid()
-      guardarPlato({
-        id: nuevoId,
-        nombre: nombre.trim(),
-        categoriaId,
-        precioUsd: precioNum,
-        fotoUrl,
-        disponible: true,
-        enTv: true,
-        orden: db.platos.length + 1,
-        creadoEl: new Date().toISOString(),
-      })
-      // El plato nuevo nace «En TV»: entra solo a la primera sección de la
-      // cartelera, para que salga en la pantalla sin pasos extra (§6.9).
-      update((d) => {
-        const secs = d.config.cartelera?.secciones
-        if (secs && secs.length > 0 && !secs.some((s) => s.platoIds.includes(nuevoId))) {
-          secs[0].platoIds.push(nuevoId)
-        }
-      })
-      toast(`«${nombre.trim()}» agregado al menú y a la cartelera de TV`)
-    }
-    setFormAbierto(false)
+    const datos = { nombre: nombre.trim(), categoriaId, precioUsd: precioNum, fotoUrl }
+    const ok = editando
+      ? await run(() => guardarPlato(editando.id, datos), `«${datos.nombre}» actualizado — ya se ve en el Mesero`)
+      : await run(
+          async () => {
+            const orden = Math.max(0, ...db.platos.map((p) => p.orden)) + 1
+            const nuevo = await guardarPlato(null, { ...datos, disponible: true, enTv: true, orden })
+            // El plato nuevo nace «En TV»: entra solo a la primera sección de la
+            // cartelera, para que salga en la pantalla sin pasos extra (§6.9).
+            if (conTv) await guardarCartelera(carteleraCon(nuevo.id, true))
+            return nuevo
+          },
+          conTv ? `«${datos.nombre}» agregado al menú y a la cartelera de TV` : `«${datos.nombre}» agregado al menú`,
+        )
+    if (ok) setFormAbierto(false)
   }
 
   return (
@@ -178,10 +149,9 @@ export function Platos() {
                 defaultValue={p.precioUsd.toFixed(2)}
                 key={`${p.id}-${p.precioUsd}`}
                 onBlur={(e) => {
-                  const v = parseFloat(e.target.value)
+                  const v = Math.round(parseFloat(e.target.value) * 100) / 100
                   if (v > 0 && v !== p.precioUsd) {
-                    guardarPlato({ ...p, precioUsd: v })
-                    toast('Precio actualizado en el punto de venta')
+                    void run(() => guardarPlato(p.id, { precioUsd: v }), 'Precio actualizado en el punto de venta')
                   }
                 }}
               />
@@ -192,24 +162,16 @@ export function Platos() {
                 <input
                   type="checkbox"
                   checked={p.enTv}
+                  disabled={ocupado}
                   onChange={(e) => {
                     const on = e.target.checked
-                    // Interruptor de membresía de la cartelera: encender suma el
-                    // plato a la PRIMERA sección si no está en ninguna; apagar
-                    // lo quita de todas. Misma llamada que voltea enTv (§6.9).
-                    update((d) => {
-                      const plato = d.platos.find((x) => x.id === p.id)
-                      if (plato) plato.enTv = on
-                      const secs = d.config.cartelera.secciones
-                      if (on) {
-                        if (!secs.some((s) => s.platoIds.includes(p.id)) && secs[0]) {
-                          secs[0].platoIds.push(p.id)
-                        }
-                      } else {
-                        for (const s of secs) s.platoIds = s.platoIds.filter((id) => id !== p.id)
-                      }
-                    })
-                    toast(on ? 'Plato en la cartelera de la TV' : 'Plato fuera de la cartelera')
+                    void run(
+                      async () => {
+                        if (conTv) await guardarCartelera(carteleraCon(p.id, on))
+                        else await guardarPlato(p.id, { enTv: on })
+                      },
+                      on ? 'Plato en la cartelera de la TV' : 'Plato fuera de la cartelera',
+                    )
                   }}
                 />
                 <i />
@@ -222,9 +184,13 @@ export function Platos() {
               <input
                 type="checkbox"
                 checked={p.disponible}
+                disabled={ocupado}
                 onChange={(e) => {
-                  guardarPlato({ ...p, disponible: e.target.checked })
-                  toast(e.target.checked ? 'Plato disponible' : 'Plato apagado — no se ofrece')
+                  const disponible = e.target.checked
+                  void run(
+                    () => guardarPlato(p.id, { disponible }),
+                    disponible ? 'Plato disponible' : 'Plato apagado — no se ofrece',
+                  )
                 }}
               />
               <i />
@@ -261,7 +227,7 @@ export function Platos() {
               onChange={(e) => setPrecio(e.target.value)}
               required
             />
-            <button type="submit">{editando ? 'Guardar' : 'Agregar'}</button>
+            <button type="submit" disabled={ocupado}>{ocupado ? 'Guardando…' : editando ? 'Guardar' : 'Agregar'}</button>
           </form>
           <div className="foto-picker">
             <span>Foto:</span>
@@ -276,32 +242,16 @@ export function Platos() {
                 <img src={f} alt="" />
               </button>
             ))}
-            {fotoUrl.startsWith('data:') && (
-              <span className="foto-subida on" title="Foto subida desde tu equipo">
-                <img src={fotoUrl} alt="" />
-              </span>
-            )}
-            <label className="foto-upload">
-              Subir foto…
-              <input
-                type="file"
-                accept="image/*"
-                hidden
-                onChange={(e) => {
-                  subirFoto(e.target.files?.[0])
-                  e.target.value = ''
-                }}
-              />
-            </label>
             <input
               placeholder="…o pega la URL de una foto"
-              value={FOTOS_SEMILLA.includes(fotoUrl) || fotoUrl.startsWith('data:') ? '' : fotoUrl}
+              maxLength={500}
+              value={FOTOS_SEMILLA.includes(fotoUrl) ? '' : fotoUrl}
               onChange={(e) => setFotoUrl(e.target.value)}
             />
           </div>
           <p className="cfg-note">
-            Sube la foto real del plato desde tu equipo (se reduce sola a máx. 900 px para que la base no pese),
-            elige una de las de referencia o pega una URL.
+            Elige una de las fotos de referencia o pega la URL de la foto real del plato. (Subir la foto desde el
+            equipo vuelve cuando el servidor tenga dónde guardarla.)
           </p>
           </div>
         </div>
@@ -323,13 +273,7 @@ export function Platos() {
                 key={`${c.id}-${c.nombre}`}
                 onBlur={(e) => {
                   const v = e.target.value.trim()
-                  if (v && v !== c.nombre) {
-                    update((d) => {
-                      const cat = d.categorias.find((x) => x.id === c.id)
-                      if (cat) cat.nombre = v
-                    })
-                    toast('Categoría renombrada')
-                  }
+                  if (v && v !== c.nombre) void run(() => guardarCategoria(c.id, { nombre: v }), 'Categoría renombrada')
                 }}
               />
               <span>{db.platos.filter((p) => p.categoriaId === c.id).length} platos</span>
@@ -337,32 +281,18 @@ export function Platos() {
             <button
               type="button"
               className="uperm-btn"
-              disabled={i === 0}
-              onClick={() =>
-                update((d) => {
-                  const ordenadas = [...d.categorias].sort((a, b) => a.orden - b.orden)
-                  const j = ordenadas.findIndex((x) => x.id === c.id)
-                  const tmp = ordenadas[j - 1].orden
-                  ordenadas[j - 1].orden = ordenadas[j].orden
-                  ordenadas[j].orden = tmp
-                })
-              }
+              disabled={i === 0 || ocupado}
+              aria-label={`Subir ${c.nombre}`}
+              onClick={() => void run(() => intercambiarCategorias(c, categorias[i - 1]))}
             >
               ↑
             </button>
             <button
               type="button"
               className="uperm-btn"
-              disabled={i === categorias.length - 1}
-              onClick={() =>
-                update((d) => {
-                  const ordenadas = [...d.categorias].sort((a, b) => a.orden - b.orden)
-                  const j = ordenadas.findIndex((x) => x.id === c.id)
-                  const tmp = ordenadas[j + 1].orden
-                  ordenadas[j + 1].orden = ordenadas[j].orden
-                  ordenadas[j].orden = tmp
-                })
-              }
+              disabled={i === categorias.length - 1 || ocupado}
+              aria-label={`Bajar ${c.nombre}`}
+              onClick={() => void run(() => intercambiarCategorias(c, categorias[i + 1]))}
             >
               ↓
             </button>
@@ -375,18 +305,19 @@ export function Platos() {
         <form
           className="newdish"
           style={{ gridTemplateColumns: '1fr auto' }}
-          onSubmit={(e) => {
+          onSubmit={async (e) => {
             e.preventDefault()
             if (!nuevaCat.trim()) return
-            update((d) => {
-              d.categorias.push({ id: uid(), nombre: nuevaCat.trim(), orden: d.categorias.length + 1 })
-            })
-            setNuevaCat('')
-            toast('Categoría creada — ya sale en las burbujas del Mesero')
+            const orden = Math.max(0, ...categorias.map((c) => c.orden)) + 1
+            const ok = await run(async () => {
+              await guardarCategoria(null, { nombre: nuevaCat.trim(), orden })
+              return true
+            }, 'Categoría creada — ya sale en las burbujas del Mesero')
+            if (ok) setNuevaCat('')
           }}
         >
           <input placeholder="Nueva categoría (ej.: Postres)" value={nuevaCat} onChange={(e) => setNuevaCat(e.target.value)} />
-          <button type="submit">Crear</button>
+          <button type="submit" disabled={ocupado}>Crear</button>
         </form>
       
         <p className="cfg-note">Las categorías salen como burbujas en el Mesero, en el orden que fijes aquí.</p>

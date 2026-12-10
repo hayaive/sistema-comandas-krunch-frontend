@@ -1,5 +1,7 @@
 /* ==========================================================================
    KRUNCH — Modelo de datos (DOCUMENTO-SISTEMA-KRUNCH.md §9)
+   La fuente de verdad es la API (NestJS + Postgres); estos son los tipos
+   que consumen los módulos, mapeados desde la API en src/data/repo.ts.
    Extensiones v1 derivadas de las decisiones recomendadas del §15:
    notas por plato (§15.7), anulaciones registradas (§15.2), métodos de
    pago configurables (§15.5), jornada operativa para el cierre (§6.4) y
@@ -33,7 +35,8 @@ export type PedidoEstado = 'cocina' | 'cobrar' | 'pagado' | 'anulado'
 
 export interface PedidoItem {
   id: string
-  platoId: string
+  /** null si el plato se borró después de vender (el item conserva nombre y precio). */
+  platoId: string | null
   /** Copia del nombre al momento de vender: el pedido de hoy no cambia (§9). */
   nombrePlato: string
   /** Copia del precio al momento de vender. */
@@ -62,7 +65,7 @@ export interface Pedido {
   cobradoEl: string | null
   anuladoPor: string | null
   motivoAnulacion: string | null
-  /** Última edición de la comanda (opcional: pedidos guardados antes no lo traen). */
+  /** Última edición de la comanda (la API la devuelve como `editadoEn`). */
   editadoEl?: string | null
   editadoPor?: string | null
   items: PedidoItem[]
@@ -75,11 +78,14 @@ export interface MetodoPago {
   /** Moneda en que se cobra con este método: define si se muestra el monto en Bs. */
   moneda: 'usd' | 'bs'
   activo: boolean
+  orden: number
 }
 
 export interface Pago {
   id: string
   pedidoId: string
+  /** N.º del pedido en su jornada (lo trae la API: Caja no tiene los pedidos ya pagados). */
+  numeroDia: number
   metodoId: string
   metodoNombre: string
   montoUsd: number
@@ -110,24 +116,41 @@ export interface Cierre {
   creadoEl: string
 }
 
+/** Quién fijó la tasa: un usuario a mano, la sincronización con el BCV o la semilla inicial. */
+export type OrigenTasa = 'manual' | 'bcv' | 'semilla'
+
 export interface TasaHistorial {
   id: string
-  tasaAnterior: number
+  origen: OrigenTasa
+  /** null en el primer registro (la tasa de la semilla). */
+  tasaAnterior: number | null
   tasaNueva: number
-  cambiadoPor: string
+  /** null si la fijó el sistema (semilla o BCV automático). */
+  cambiadoPor: string | null
   creadoEl: string
+}
+
+export interface Rol {
+  id: string
+  nombre: string
+  /** Mesero/Caja/Admin: no se renombran ni se borran. */
+  esSistema: boolean
+  permisos: Permiso[]
+  /** Usuarios con este rol asignado. */
+  usuarios: number
 }
 
 export interface Usuario {
   id: string
+  username: string
   nombre: string
-  /** Claves de permiso combinables por usuario (§6.8). */
+  rol: { id: string; nombre: string }
+  /** Los permisos vienen del rol (§6.8). */
   permisos: Permiso[]
-  /** SHA-256 del PIN. Nunca el PIN en claro (§9). */
-  pinHash: string
   /** Se desactiva, no se borra (§6.8). */
   activo: boolean
   creadoEl: string
+  ultimaSesion?: string | null
 }
 
 /** Plantillas de la cartelera digital (vista /tv): cómo se ven las pantallas. */
@@ -155,23 +178,29 @@ export interface ConfigNegocio {
   ticketAnchoMm: 58 | 80
   /** Interruptor general de la vista /tv. */
   tvActiva: boolean
-  /** Plato destacado del día en la TV. (Histórico: la cartelera lo reemplaza.) */
-  tvDestacadoPlatoId: string | null
   /** Cartelera digital de la TV: secciones, plantilla y rotación (§6.9). */
   cartelera: Cartelera
-  /** Jornada operativa abierta (la próxima a cerrar). */
-  jornadaActual: number
 }
 
+/** Snapshot que hidrata el store desde la API (src/data/repo.ts). Cada
+    recurso se pide solo si el permiso del usuario lo deja; si no, queda vacío. */
 export interface DB {
-  version: 1
+  /** false mientras se hace la primera carga tras el login. */
+  listo: boolean
   categorias: Categoria[]
   platos: Plato[]
+  /** Con `cifras`: todos los de la jornada actual. Con cocina/cobrar: solo los vivos. */
   pedidos: Pedido[]
+  /** Cobros de la jornada actual. */
   pagos: Pago[]
   cierres: Cierre[]
   tasaHistorial: TasaHistorial[]
   usuarios: Usuario[]
+  roles: Rol[]
   metodos: MetodoPago[]
   config: ConfigNegocio
+  /** Registro de la tasa vigente (para «última actualización»). */
+  tasaVigente: TasaHistorial | null
+  /** Conteo de pedidos vivos (lo usa el Mesero aunque no pueda listar pedidos). */
+  vivos: { cocina: number; cobrar: number } | null
 }

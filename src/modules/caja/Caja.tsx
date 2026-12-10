@@ -1,13 +1,13 @@
 import { useMemo, useState } from 'react'
 import { useDb } from '../../data/store'
 import { cerrarDia, cobrarPedido, marcarListo, tienePermiso } from '../../data/actions'
-import type { Pedido, Usuario } from '../../data/types'
+import type { Cierre, Pedido, Usuario } from '../../data/types'
 import { AnularModal } from '../../components/AnularModal'
-import { EditarPedidoModal } from '../../components/EditarPedidoModal'
+import { Mesero } from '../mesero/Mesero'
 import { fmtBs, fmtBsDe, fmtUsd, hora } from '../../lib/format'
 import { usePrint } from '../../components/print'
 import { CierrePrint, CobroPrint, ComandaPrint, TicketCard } from '../../components/Tickets'
-import { confeti, useToast } from '../../components/Toast'
+import { confeti, useAccion, useToast } from '../../components/Toast'
 
 /* CAJA (§6.2–6.4): En cocina · Por cobrar · Cierre del día.
    Cada pestaña exige su permiso; sin permiso, ni aparece. */
@@ -17,6 +17,7 @@ export function Caja({ usuario }: { usuario: Usuario }) {
   const db = useDb()
   const print = usePrint()
   const toast = useToast()
+  const { ocupado, run } = useAccion()
   const subs: { id: Sub; nombre: string; permiso: 'cocina' | 'cobrar' | 'cierre' }[] = [
     { id: 'cocina', nombre: 'En cocina', permiso: 'cocina' },
     { id: 'ventas', nombre: 'Por cobrar', permiso: 'cobrar' },
@@ -26,19 +27,16 @@ export function Caja({ usuario }: { usuario: Usuario }) {
   const [sub, setSub] = useState<Sub>(visibles[0]?.id ?? 'cocina')
   const activa = visibles.some((s) => s.id === sub) ? sub : visibles[0]?.id
 
-  const jornada = db.config.jornadaActual
   const enCocina = db.pedidos.filter((p) => p.estado === 'cocina')
   const porCobrar = db.pedidos.filter((p) => p.estado === 'cobrar')
-  const pagosHoy = db.pagos.filter((pg) => {
-    const ped = db.pedidos.find((p) => p.id === pg.pedidoId)
-    return ped?.jornada === jornada
-  })
+  // La API ya devuelve solo los cobros de la jornada abierta.
+  const pagosHoy = db.pagos
 
   const [aCobrar, setACobrar] = useState<Pedido | null>(null)
   const [aEditar, setAEditar] = useState<Pedido | null>(null)
   const [aAnular, setAAnular] = useState<Pedido | null>(null)
   const [cobradoOk, setCobradoOk] = useState<{ pedido: Pedido; metodo: string; montoBs: number | null; tasa: number } | null>(null)
-  const [cierreHecho, setCierreHecho] = useState<string | null>(null)
+  const [cierreObj, setCierreHecho] = useState<Cierre | null>(null)
 
   const totalDia = pagosHoy.reduce((s, p) => s + p.montoUsd, 0)
   const promedio = pagosHoy.length ? totalDia / pagosHoy.length : 0
@@ -54,7 +52,23 @@ export function Caja({ usuario }: { usuario: Usuario }) {
     return [...map.entries()].map(([metodo, v]) => ({ metodo, ...v }))
   }, [pagosHoy])
   const maxMetodo = Math.max(1, ...desglose.map((d) => d.montoUsd))
-  const cierreObj = cierreHecho ? db.cierres.find((c) => c.id === cierreHecho) : null
+
+  // Editar = la misma pantalla del Mesero, precargada con la comanda.
+  if (aEditar) {
+    return (
+      <Mesero
+        usuario={usuario}
+        editando={aEditar}
+        onTerminar={(nuevo) => {
+          setAEditar(null)
+          if (!nuevo) return
+          toast(`Pedido #${nuevo.numeroDia} editado`)
+          // Cocina recibe la versión corregida (como al enviar: se imprime sola)
+          if (nuevo.estado === 'cocina') print(<ComandaPrint pedido={nuevo} negocio={db.config.nombreNegocio} />)
+        }}
+      />
+    )
+  }
 
   if (!visibles.length) {
     return (
@@ -88,10 +102,8 @@ export function Caja({ usuario }: { usuario: Usuario }) {
               <TicketCard key={p.id} pedido={p}>
                 <button
                   className="act go"
-                  onClick={() => {
-                    marcarListo(p.id)
-                    toast(`Pedido #${p.numeroDia} listo — pasó a caja`)
-                  }}
+                  disabled={ocupado}
+                  onClick={() => void run(() => marcarListo(p.id), `Pedido #${p.numeroDia} listo — pasó a caja`)}
                 >
                   Marcar listo → pasar a caja
                 </button>
@@ -168,11 +180,10 @@ export function Caja({ usuario }: { usuario: Usuario }) {
                 </thead>
                 <tbody>
                   {pagosHoy.map((pg) => {
-                    const ped = db.pedidos.find((p) => p.id === pg.pedidoId)
                     return (
                       <tr key={pg.id}>
                         <td>{hora(pg.creadoEl)}</td>
-                        <td>Pedido #{ped?.numeroDia ?? '—'}</td>
+                        <td>Pedido #{pg.numeroDia}</td>
                         <td>
                           <span className="chip">{pg.metodoNombre}</span>
                         </td>
@@ -247,15 +258,16 @@ export function Caja({ usuario }: { usuario: Usuario }) {
             </p>
             <button
               className="send"
-              disabled={pagosHoy.length === 0}
-              onClick={() => {
-                const c = cerrarDia(db, usuario)
+              disabled={pagosHoy.length === 0 || ocupado}
+              onClick={async () => {
+                const c = await run(cerrarDia)
+                if (!c) return
                 print(<CierrePrint cierre={c} negocio={db.config.nombreNegocio} />)
-                setCierreHecho(c.id)
+                setCierreHecho(c)
                 confeti()
               }}
             >
-              Cerrar el día e imprimir cierre
+              {ocupado ? 'Cerrando…' : 'Cerrar el día e imprimir cierre'}
             </button>
             <p className="cfg-note">
               Al cerrar, el día queda bloqueado en el historial del Admin y arranca una jornada nueva.
@@ -263,20 +275,6 @@ export function Caja({ usuario }: { usuario: Usuario }) {
           </div>
           </div>
         </div>
-      )}
-
-      {aEditar && (
-        <EditarPedidoModal
-          db={db}
-          pedido={aEditar}
-          usuario={usuario}
-          onClose={() => setAEditar(null)}
-          onGuardado={(nuevo) => {
-            toast(`Pedido #${nuevo.numeroDia} editado`)
-            // Cocina recibe la versión corregida (como al enviar: se imprime sola)
-            if (nuevo.estado === 'cocina') print(<ComandaPrint pedido={nuevo} negocio={db.config.nombreNegocio} />)
-          }}
-        />
       )}
 
       {aAnular && <AnularModal pedido={aAnular} usuario={usuario} onClose={() => setAAnular(null)} />}
@@ -291,9 +289,12 @@ export function Caja({ usuario }: { usuario: Usuario }) {
                 .map((m) => (
                   <button
                     key={m.id}
-                    onClick={() => {
-                      const r = cobrarPedido(db, aCobrar.id, m.id, usuario)
-                      setCobradoOk({ pedido: aCobrar, metodo: m.nombre, montoBs: r.montoBs, tasa: r.tasaBcv })
+                    disabled={ocupado}
+                    onClick={async () => {
+                      const pedido = aCobrar
+                      const r = await run(() => cobrarPedido(pedido.id, m.id))
+                      if (!r) return
+                      setCobradoOk({ pedido, metodo: r.metodoNombre, montoBs: r.montoBs, tasa: r.tasaBcv })
                       setACobrar(null)
                     }}
                   >
@@ -302,7 +303,9 @@ export function Caja({ usuario }: { usuario: Usuario }) {
                   </button>
                 ))}
             </div>
-            <p className="under">Elige el método de pago para cobrar {fmtUsd(aCobrar.totalUsd)}</p>
+            <p className="under">
+              {ocupado ? 'Cobrando…' : `Elige el método de pago para cobrar ${fmtUsd(aCobrar.totalUsd)}`}
+            </p>
           </div>
         </div>
       )}

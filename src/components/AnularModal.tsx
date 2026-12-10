@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { anularPedido } from '../data/actions'
 import type { Pedido, Usuario } from '../data/types'
-import { useToast } from './Toast'
+import { useAccion } from './Toast'
 
 /* Anulación con motivo obligatorio (§15.2). La usan Admin → Resumen y Caja. */
 export function AnularModal({
@@ -13,7 +13,7 @@ export function AnularModal({
   usuario: Usuario
   onClose: () => void
 }) {
-  const toast = useToast()
+  const { ocupado, run } = useAccion()
   const [motivo, setMotivo] = useState('')
   return (
     <div className="veil on" onClick={(e) => e.target === e.currentTarget && onClose()}>
@@ -34,14 +34,16 @@ export function AnularModal({
           <button
             className="cobrar"
             style={{ background: '#c22f1d', padding: '11px 18px' }}
-            disabled={!motivo.trim()}
-            onClick={() => {
-              anularPedido(pedido.id, motivo, usuario)
-              toast(`Pedido #${pedido.numeroDia} anulado y registrado`)
-              onClose()
+            disabled={!motivo.trim() || ocupado}
+            onClick={async () => {
+              const ok = await run(async () => {
+                await anularPedido(pedido.id, motivo)
+                return true
+              }, `Pedido #${pedido.numeroDia} anulado y registrado`)
+              if (ok) onClose()
             }}
           >
-            Sí, anular
+            {ocupado ? 'Anulando…' : 'Sí, anular'}
           </button>
           <button className="uperm-btn" onClick={onClose}>
             Volver

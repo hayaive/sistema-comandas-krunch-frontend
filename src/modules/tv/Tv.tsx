@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { useDb } from '../../data/store'
-import type { CarteleraSeccion, Plato } from '../../data/types'
+import type { CarteleraPlantilla } from '../../data/types'
+import { api } from '../../lib/api'
 import { fmtBsDe, fmtUsd } from '../../lib/format'
 
 /* TV · Cartelera digital (ruta /tv, sin login: es la pantalla del local).
@@ -10,8 +10,34 @@ import { fmtBsDe, fmtUsd } from '../../lib/format'
    pantalla de pedidos listos. Los precios salen en $ y en Bs con la tasa
    vigente (si «Mostrar precios» está activo) y el plato apagado lleva el
    sello AGOTADO (en Fotográfica y Destacado se omite). Los datos llegan
-   en vivo por el repositorio: otra pestaña del mismo navegador se
-   sincroniza sola. */
+   de la API pública GET /tv (sin token). */
+
+interface Plato {
+  id: string
+  nombre: string
+  precioUsd: number
+  fotoUrl: string
+  disponible: boolean
+}
+interface CarteleraSeccion {
+  id: string
+  titulo: string
+  platos: Plato[]
+}
+/** Respuesta de GET /tv. Con la TV apagada solo trae `activa` y `nombreNegocio`. */
+interface VistaTv {
+  activa: boolean
+  nombreNegocio: string
+  plantilla?: CarteleraPlantilla
+  titulo?: string
+  mostrarPrecios?: boolean
+  segundosPorPantalla?: number
+  /** null si no se muestran precios. */
+  tasaBcv?: number | null
+  secciones?: CarteleraSeccion[]
+  /** null si la cartelera no incluye la pantalla de pedidos listos. */
+  pedidos?: { enCocina: number[]; listos: number[] } | null
+}
 
 type Slide =
   | { tipo: 'grid'; seccion: CarteleraSeccion; platos: Plato[] }
@@ -24,18 +50,37 @@ type Slide =
 const TEXTO_PRECIOS = 'Precios en $ · el equivalente en Bs va con la tasa del día'
 
 export function Tv() {
-  const db = useDb()
+  const [tv, setTv] = useState<VistaTv | null>(null)
+  const [sinConexion, setSinConexion] = useState(false)
   const [idx, setIdx] = useState(0)
 
-  const cart = db.config.cartelera
-  const porId = new Map(db.platos.map((p) => [p.id, p]))
-  const resolver = (ids: string[]): Plato[] =>
-    ids.map((id) => porId.get(id)).filter((p): p is Plato => !!p)
+  useEffect(() => {
+    const cargar = () =>
+      api
+        .publico<VistaTv>('/tv')
+        .then((d) => {
+          setTv(d)
+          setSinConexion(false)
+        })
+        .catch(() => setSinConexion(true)) // se queda con la última cartelera hasta reconectar
+    void cargar()
+    // ponytail: polling cada 8 s de GET /tv (cartelera + pedidos listos). El upgrade es SSE/websocket desde la API.
+    const t = setInterval(cargar, 8000)
+    return () => clearInterval(t)
+  }, [])
+
+  const cart = {
+    plantilla: tv?.plantilla ?? 'grid',
+    titulo: tv?.titulo ?? '',
+    mostrarPrecios: !!tv?.mostrarPrecios && tv?.tasaBcv != null,
+    segundosPorPantalla: tv?.segundosPorPantalla ?? 9,
+    secciones: tv?.secciones ?? [],
+  }
 
   /* --- Armar las pantallas según la plantilla --- */
   const slides: Slide[] = []
   for (const sec of cart.secciones) {
-    const todos = resolver(sec.platoIds)
+    const todos = sec.platos
     if (cart.plantilla === 'grid') {
       for (let i = 0; i < todos.length; i += 6)
         slides.push({ tipo: 'grid', seccion: sec, platos: todos.slice(i, i + 6) })
@@ -52,7 +97,7 @@ export function Tv() {
         slides.push({ tipo: 'menu', seccion: sec, platos: todos.slice(i, i + 10) })
     }
   }
-  if (cart.incluirPedidosListos) slides.push({ tipo: 'pedidos' })
+  if (tv?.pedidos) slides.push({ tipo: 'pedidos' })
   if (slides.length === 0) slides.push({ tipo: 'vacia' })
 
   const segundos = Math.max(1, cart.segundosPorPantalla)
@@ -62,22 +107,28 @@ export function Tv() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slides.length, segundos])
 
-  if (!db.config.tvActiva) {
+  if (!tv || !tv.activa) {
     return (
       <div className="krunch tv-full">
         <div className="tv-off">
           <span className="logo-card">
             <img src="/logo-krunch.png" alt="Krunch" />
           </span>
-          <p>La pantalla está apagada desde el Admin.</p>
+          <p>
+            {tv
+              ? 'La pantalla está apagada desde el Admin.'
+              : sinConexion
+                ? 'Sin conexión con el servidor. Reintentando…'
+                : 'Conectando…'}
+          </p>
         </div>
       </div>
     )
   }
 
-  const tasa = db.config.tasaBcv
-  const enCocina = db.pedidos.filter((p) => p.estado === 'cocina')
-  const listos = db.pedidos.filter((p) => p.estado === 'cobrar')
+  const tasa = tv.tasaBcv ?? 0
+  const enCocina = tv.pedidos?.enCocina ?? []
+  const listos = tv.pedidos?.listos ?? []
   const actual = slides[idx % slides.length]
 
   const subtitulo =
@@ -99,10 +150,12 @@ export function Tv() {
             <p>{subtitulo}</p>
           </div>
           <span className="sp" />
-          <span className="tv-rate">
-            <small>Tasa BCV</small>
-            Bs {tasa.toLocaleString('es-VE', { minimumFractionDigits: 2 })}
-          </span>
+          {tv.tasaBcv != null && (
+            <span className="tv-rate">
+              <small>Tasa BCV</small>
+              Bs {tasa.toLocaleString('es-VE', { minimumFractionDigits: 2 })}
+            </span>
+          )}
         </div>
 
         {actual.tipo === 'grid' && (
@@ -177,9 +230,9 @@ export function Tv() {
             <div className="tv-col">
               <h4>En cocina</h4>
               <div className="tv-nums">
-                {enCocina.map((p) => (
-                  <span className="tv-num" key={p.id}>
-                    #{p.numeroDia}
+                {enCocina.map((n) => (
+                  <span className="tv-num" key={n}>
+                    #{n}
                   </span>
                 ))}
                 {enCocina.length === 0 && <p className="cfg-note">Sin pedidos en cocina.</p>}
@@ -188,9 +241,9 @@ export function Tv() {
             <div className="tv-col listo">
               <h4>Listos para retirar</h4>
               <div className="tv-nums">
-                {listos.map((p) => (
-                  <span className="tv-num" key={p.id}>
-                    #{p.numeroDia}
+                {listos.map((n) => (
+                  <span className="tv-num" key={n}>
+                    #{n}
                   </span>
                 ))}
                 {listos.length === 0 && <p className="cfg-note" style={{ color: 'rgba(255,255,255,.85)' }}>
@@ -208,7 +261,7 @@ export function Tv() {
         )}
 
         <p className="tv-foot">
-          <b>{db.config.nombreNegocio}</b> · Hecho por <b>Hayai</b>
+          <b>{tv.nombreNegocio}</b> · Hecho por <b>Hayai</b>
         </p>
       </div>
     </div>

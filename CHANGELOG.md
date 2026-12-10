@@ -4,6 +4,21 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) · Versiona
 Para publicar una versión: `npm version patch|minor|major --no-git-tag-version` y añade su entrada aquí.
 La versión de `package.json` se muestra en el footer y en la pantalla de acceso.
 
+## [2.0.0] - 2026-12-09
+### Cambiado (incompatible)
+- **Todos los datos se guardan en la base de datos vía la API**: categorías, platos, pedidos, cocina, cobros, cierres, tasa, métodos de pago, usuarios, roles, configuración y cartelera. Nada de negocio queda en localStorage (se limpia la clave vieja `krunch-db-v1`).
+- Usuarios con usuario + contraseña y **roles** (permisos por rol); se elimina el PIN. Admin → Usuarios gestiona usuarios y la matriz de roles.
+- Se retira la subida de foto desde el equipo (la API solo acepta URL); se mantiene elegir foto de referencia o pegar una URL.
+
+### Añadido
+- Editar comanda desde Caja con la misma pantalla de Mesero (cards de productos + comanda actual), «Guardar cambios» / «Cancelar».
+- Tasa BCV: clic en el chip del encabezado para editarla a mano o «Actualizar desde BCV»; el historial muestra si vino del BCV o de una persona.
+- Actualización automática entre equipos (consulta cada 8 s) para pedidos, pagos y tasa.
+- Cards de productos más grandes: precio en $ destacado y precio en Bs debajo.
+
+### Corregido
+- Logo centrado en la pantalla de acceso.
+
 ## [1.2.0] - 2026-12-09
 ### Añadido
 - Caja: las comandas en cocina o por cobrar se pueden **editar** (cantidades, notas, agregar/quitar platos, referencia y nota general) y **anular** con motivo obligatorio.

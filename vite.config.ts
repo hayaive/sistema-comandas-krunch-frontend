@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import pkg from './package.json' with { type: 'json' }
 
-// Krunch corre 100 % local por defecto (datos en localStorage).
+// Los datos viven en la API (VITE_API_URL); este servidor solo sirve la SPA.
 // La vista /tv es una ruta del mismo SPA: el servidor de desarrollo y los
 // despliegues estáticos (Vercel/Netlify/Railway) deben servir index.html
 // para cualquier ruta (ver README, notas de despliegue).

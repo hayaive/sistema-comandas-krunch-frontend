@@ -1,9 +1,14 @@
-/* Acciones del negocio: cada mutación pasa por aquí, firma con el usuario
-   que la hace y respeta las reglas del §7. Los módulos solo llaman estas
-   funciones; no tocan la base directamente. */
-import type { Cierre, DB, Pedido, PedidoItem, Permiso, Plato, Usuario } from './types'
-import { update } from './repo'
-import { ahoraIso, aBs, uid } from '../lib/format'
+/* Acciones del negocio: cada mutación va a la API (que firma con el usuario
+   de la sesión y aplica las reglas del §7) y luego el store se actualiza con
+   lo que devuelve el servidor. Números de pedido, totales, tasas congeladas
+   y cierres los calcula la API, nunca el cliente. Los errores se propagan
+   con el mensaje de la API para mostrarlos en el toast. */
+import type { Cartelera, Categoria, Cierre, MetodoPago, Pago, Pedido, Permiso, Plato, Rol, Usuario } from './types'
+import { api } from '../lib/api'
+import {
+  aCierre, aPago, aPedido, aplicar, carteleraAParche, getSnapshot, refrescar,
+  type CarteleraApi, type CierreApi, type PagoApi, type PedidoApi,
+} from './repo'
 
 export interface CartLinea {
   platoId: string
@@ -11,223 +16,164 @@ export interface CartLinea {
   nota: string
 }
 
-/** Enviar = imprimir (§5.3): crea el pedido en «cocina» con correlativo del día. */
-export function enviarPedido(
-  db: DB,
-  usuario: Usuario,
-  lineas: CartLinea[],
-  referencia: string,
-  notaGeneral: string,
-): Pedido {
-  const items = lineas.map((l) => {
-    const plato = db.platos.find((p) => p.id === l.platoId)!
-    return {
-      id: uid(),
-      platoId: plato.id,
-      nombrePlato: plato.nombre,
-      precioUsd: plato.precioUsd,
-      cantidad: l.cantidad,
-      nota: l.nota.trim(),
-    }
-  })
-  const totalUsd = items.reduce((s, i) => s + i.precioUsd * i.cantidad, 0)
-  const numeroDia = db.pedidos.filter((p) => p.jornada === db.config.jornadaActual).length + 1
-  const pedido: Pedido = {
-    id: uid(),
-    numeroDia,
-    jornada: db.config.jornadaActual,
-    estado: 'cocina',
-    tipo: referencia.trim() ? 'para llevar' : 'mostrador',
-    referencia: referencia.trim(),
-    notaGeneral: notaGeneral.trim(),
-    tomadoPorId: usuario.id,
-    tomadoPorNombre: usuario.nombre,
-    totalUsd: Math.round(totalUsd * 100) / 100,
-    creadoEl: ahoraIso(),
-    listoEl: null,
-    cobradoEl: null,
-    anuladoPor: null,
-    motivoAnulacion: null,
-    items,
-  }
-  update((d) => { d.pedidos.push(pedido) })
+/** Enviar = imprimir (§5.3): crea el pedido en «cocina»; la API asigna el correlativo del día. */
+export async function enviarPedido(lineas: CartLinea[], referencia: string, notaGeneral: string): Promise<Pedido> {
+  const pedido = aPedido(
+    await api.post<PedidoApi>('/pedidos', {
+      items: lineas.map((l) => ({ platoId: l.platoId, cantidad: l.cantidad, nota: l.nota.trim() })),
+      referencia: referencia.trim(),
+      notaGeneral: notaGeneral.trim(),
+    }),
+  )
+  void refrescar('pedidos').catch(() => {})
   return pedido
 }
 
-/** Línea de edición: con `itemId` conserva nombre/precio ya copiados (§9). */
-export interface EditLinea extends CartLinea {
+/** Línea de edición: con `itemId` la API conserva nombre/precio ya copiados (§9). */
+export interface EditLinea {
   itemId?: string
+  platoId: string | null
+  cantidad: number
+  nota: string
 }
 
-/** Edita una comanda en cocina o por cobrar. No toca número, jornada, estado ni autor.
-    Devuelve el pedido actualizado, o null si no aplica (estado inválido o sin líneas). */
-export function editarPedido(
-  db: DB,
+/** Edita una comanda en cocina o por cobrar (PATCH /pedidos/:id). 409 si ya no está en esos estados. */
+export async function editarPedido(
   pedidoId: string,
   lineas: EditLinea[],
   referencia: string,
   notaGeneral: string,
-  usuario: Usuario,
-): Pedido | null {
-  let resultado: Pedido | null = null
-  update((d) => {
-    const p = d.pedidos.find((x) => x.id === pedidoId)
-    if (!p || (p.estado !== 'cocina' && p.estado !== 'cobrar')) return
-    const validas = lineas.filter((l) => l.cantidad > 0)
-    if (!validas.length) return
-    const items: PedidoItem[] = []
-    for (const l of validas) {
-      const previo = l.itemId ? p.items.find((i) => i.id === l.itemId) : undefined
-      const plato = previo ? null : d.platos.find((x) => x.id === l.platoId) ?? db.platos.find((x) => x.id === l.platoId)
-      if (!previo && !plato) return
-      items.push({
-        id: previo?.id ?? uid(),
-        platoId: previo?.platoId ?? plato!.id,
-        nombrePlato: previo?.nombrePlato ?? plato!.nombre,
-        precioUsd: previo?.precioUsd ?? plato!.precioUsd,
-        cantidad: l.cantidad,
-        nota: l.nota.trim(),
-      })
-    }
-    p.items = items
-    p.referencia = referencia.trim()
-    p.tipo = p.referencia ? 'para llevar' : 'mostrador'
-    p.notaGeneral = notaGeneral.trim()
-    p.totalUsd = Math.round(items.reduce((s, i) => s + i.precioUsd * i.cantidad, 0) * 100) / 100
-    p.editadoEl = ahoraIso()
-    p.editadoPor = usuario.nombre
-    resultado = { ...p, items: [...items] }
-  })
-  return resultado
+): Promise<Pedido> {
+  const pedido = aPedido(
+    await api.patch<PedidoApi>(`/pedidos/${pedidoId}`, {
+      items: lineas
+        .filter((l) => l.cantidad > 0)
+        .map((l) => ({ ...(l.itemId ? { itemId: l.itemId } : {}), platoId: l.platoId, cantidad: l.cantidad, nota: l.nota.trim() })),
+      referencia: referencia.trim(),
+      notaGeneral: notaGeneral.trim(),
+    }),
+  )
+  await refrescar('pedidos')
+  return pedido
 }
 
-export function marcarListo(pedidoId: string): void {
-  update((d) => {
-    const p = d.pedidos.find((x) => x.id === pedidoId)
-    if (p && p.estado === 'cocina') {
-      p.estado = 'cobrar'
-      p.listoEl = ahoraIso()
-    }
-  })
+export async function marcarListo(pedidoId: string): Promise<void> {
+  await api.post(`/cocina/pedidos/${pedidoId}/listo`)
+  await refrescar('pedidos')
 }
 
-export interface ResultadoCobro {
-  montoBs: number | null
-  tasaBcv: number
+/** Un solo método por pedido en v1 (§15.3). La API congela SU tasa (§7.2). */
+export async function cobrarPedido(pedidoId: string, metodoId: string): Promise<Pago> {
+  const pago = aPago(await api.post<PagoApi>(`/pedidos/${pedidoId}/cobro`, { metodoId }))
+  await refrescar('pedidos', 'pagos')
+  return pago
 }
 
-/** Un solo método por pedido en v1 (§15.3). El cobro guarda SU tasa (§7.2). */
-export function cobrarPedido(
-  db: DB,
-  pedidoId: string,
-  metodoId: string,
-  usuario: Usuario,
-): ResultadoCobro {
-  const pedido = db.pedidos.find((p) => p.id === pedidoId)!
-  const metodo = db.metodos.find((m) => m.id === metodoId)!
-  const tasa = db.config.tasaBcv
-  const montoBs = metodo.moneda === 'bs' ? aBs(pedido.totalUsd, tasa) : null
-  update((d) => {
-    const p = d.pedidos.find((x) => x.id === pedidoId)!
-    p.estado = 'pagado'
-    p.cobradoEl = ahoraIso()
-    d.pagos.push({
-      id: uid(),
-      pedidoId,
-      metodoId: metodo.id,
-      metodoNombre: metodo.nombre,
-      montoUsd: p.totalUsd,
-      montoBs,
-      tasaBcv: tasa,
-      cobradoPor: usuario.nombre,
-      creadoEl: ahoraIso(),
-    })
-  })
-  return { montoBs, tasaBcv: tasa }
+/** Anulación con motivo, registrada (§15.2). El pedido anulado NO suma en el cierre. */
+export async function anularPedido(pedidoId: string, motivo: string): Promise<void> {
+  await api.post(`/pedidos/${pedidoId}/anular`, { motivo: motivo.trim() })
+  await refrescar('pedidos', 'pagos')
 }
 
-/** Anulación solo desde Admin, con motivo y registrada (§15.2).
-    El pedido anulado NO suma en el cierre (§5, decisión 2). */
-export function anularPedido(pedidoId: string, motivo: string, usuario: Usuario): void {
-  update((d) => {
-    const p = d.pedidos.find((x) => x.id === pedidoId)
-    if (p && p.estado !== 'anulado') {
-      p.estado = 'anulado'
-      p.anuladoPor = usuario.nombre
-      p.motivoAnulacion = motivo.trim()
-    }
-  })
-}
-
-/** Cierra la jornada abierta y abre la siguiente. El día cerrado no se edita (§7.6). */
-export function cerrarDia(db: DB, usuario: Usuario): Cierre {
-  const jornada = db.config.jornadaActual
-  const pagosJornada = db.pagos.filter((pg) => {
-    const ped = db.pedidos.find((p) => p.id === pg.pedidoId)
-    return ped && ped.jornada === jornada && ped.estado === 'pagado'
-  })
-  const porMetodo = new Map<string, { cantidad: number; montoUsd: number; montoBs: number }>()
-  for (const pg of pagosJornada) {
-    const e = porMetodo.get(pg.metodoNombre) ?? { cantidad: 0, montoUsd: 0, montoBs: 0 }
-    e.cantidad += 1
-    e.montoUsd += pg.montoUsd
-    e.montoBs += pg.montoBs ?? 0
-    porMetodo.set(pg.metodoNombre, e)
-  }
-  const totalUsd = pagosJornada.reduce((s, p) => s + p.montoUsd, 0)
-  const cierre: Cierre = {
-    id: uid(),
-    jornada,
-    fecha: new Date().toLocaleDateString('es-VE'),
-    totalUsd: Math.round(totalUsd * 100) / 100,
-    numPedidos: pagosJornada.length,
-    ticketPromedio: pagosJornada.length ? Math.round((totalUsd / pagosJornada.length) * 100) / 100 : 0,
-    desgloseMetodos: [...porMetodo.entries()].map(([metodo, v]) => ({
-      metodo,
-      cantidad: v.cantidad,
-      montoUsd: Math.round(v.montoUsd * 100) / 100,
-      montoBs: Math.round(v.montoBs * 100) / 100,
-    })),
-    cerradoPor: usuario.nombre,
-    creadoEl: ahoraIso(),
-  }
-  update((d) => {
-    d.cierres.push(cierre)
-    d.config.jornadaActual = jornada + 1
-  })
+/** Cierra la jornada abierta y abre la siguiente (409 si quedan pedidos en cocina o por cobrar). */
+export async function cerrarDia(): Promise<Cierre> {
+  const cierre = aCierre(await api.post<CierreApi>('/jornadas/actual/cierre'))
+  await refrescar('pedidos', 'pagos', 'cierres')
   return cierre
 }
 
-/** Cambiar la tasa agrega un registro INMUTABLE al historial (§7.9). */
-export function guardarTasa(nueva: number, usuario: Usuario): void {
-  update((d) => {
-    const anterior = d.config.tasaBcv
-    if (nueva === anterior) return
-    d.tasaHistorial.push({
-      id: uid(),
-      tasaAnterior: anterior,
-      tasaNueva: nueva,
-      cambiadoPor: usuario.nombre,
-      creadoEl: ahoraIso(),
+/** Cambiar la tasa agrega un registro INMUTABLE al historial (§7.9). false = era igual a la vigente. */
+export async function guardarTasa(nueva: number): Promise<boolean> {
+  const r = await api.post<{ cambiada: boolean }>('/tasa', { tasa: nueva })
+  await refrescar('tasa', 'tasaHistorial')
+  return r.cambiada
+}
+
+/** Fuerza la sincronización con el BCV (POST /tasa/sincronizar). false = ya estaba al día.
+    409 (valor fuera de rango) y 502 (sin fuente) llegan como error con el mensaje de la API. */
+export async function sincronizarTasa(): Promise<boolean> {
+  const r = await api.post<{ cambiada: boolean }>('/tasa/sincronizar')
+  await refrescar('tasa', 'tasaHistorial')
+  return r.cambiada
+}
+
+export async function guardarNegocio(cambios: Partial<{ nombreNegocio: string; datosTicket: string; ticketAnchoMm: 58 | 80 }>) {
+  await api.patch('/configuracion', cambios)
+  await refrescar('config')
+}
+
+/* ------------------------------ catálogo ------------------------------ */
+
+type PlatoDatos = Omit<Plato, 'id' | 'creadoEl'>
+
+/** Crea (sin id) o actualiza un plato. Devuelve el plato que guardó la API. */
+export async function guardarPlato(id: string | null, datos: Partial<PlatoDatos>): Promise<Plato> {
+  const plato = id ? await api.patch<Plato>(`/platos/${id}`, datos) : await api.post<Plato>('/platos', datos)
+  await refrescar('catalogo')
+  return plato
+}
+
+export async function guardarCategoria(id: string | null, datos: Partial<Omit<Categoria, 'id'>>): Promise<void> {
+  if (id) await api.patch(`/categorias/${id}`, datos)
+  else await api.post('/categorias', datos)
+  await refrescar('catalogo')
+}
+
+/** Intercambia el orden de dos categorías. */
+export async function intercambiarCategorias(a: Categoria, b: Categoria): Promise<void> {
+  await api.patch(`/categorias/${a.id}`, { orden: b.orden })
+  await api.patch(`/categorias/${b.id}`, { orden: a.orden })
+  await refrescar('catalogo')
+}
+
+export async function guardarMetodo(id: string | null, datos: Partial<Omit<MetodoPago, 'id' | 'clave'>>): Promise<void> {
+  if (id) await api.patch(`/metodos-pago/${id}`, datos)
+  else await api.post('/metodos-pago', datos)
+  await refrescar('metodos')
+}
+
+/** Reemplaza la cartelera completa. La API sincroniza `platos.enTv` con la membresía. */
+export async function guardarCartelera(cart: Cartelera, tvActiva = getSnapshot().config.tvActiva): Promise<void> {
+  // Optimista: la vista se mueve al instante y luego queda lo que guardó el servidor.
+  aplicar((db) => ({ config: { ...db.config, cartelera: cart, tvActiva } }))
+  try {
+    const r = await api.put<CarteleraApi>('/cartelera', {
+      tvActiva,
+      plantilla: cart.plantilla,
+      titulo: cart.titulo,
+      mostrarPrecios: cart.mostrarPrecios,
+      incluirPedidosListos: cart.incluirPedidosListos,
+      segundosPorPantalla: cart.segundosPorPantalla,
+      secciones: cart.secciones.map((s) => ({ titulo: s.titulo, platoIds: s.platoIds })),
     })
-    d.config.tasaBcv = nueva
-  })
+    aplicar(carteleraAParche(r))
+  } catch (e) {
+    void refrescar('cartelera').catch(() => {})
+    throw e
+  }
+  await refrescar('catalogo')
 }
 
-export function guardarPlato(plato: Plato): void {
-  update((d) => {
-    const i = d.platos.findIndex((p) => p.id === plato.id)
-    if (i >= 0) d.platos[i] = plato
-    else d.platos.push(plato)
-  })
+/* --------------------------- usuarios y roles --------------------------- */
+
+export async function guardarUsuario(
+  id: string | null,
+  datos: Partial<{ username: string; nombre: string; password: string; rolId: string; activo: boolean }>,
+): Promise<void> {
+  if (id) await api.patch(`/usuarios/${id}`, datos)
+  else await api.post('/usuarios', datos)
+  await refrescar('usuarios')
 }
 
-export function guardarUsuario(usuario: Usuario): void {
-  update((d) => {
-    const i = d.usuarios.findIndex((u) => u.id === usuario.id)
-    if (i >= 0) d.usuarios[i] = usuario
-    else d.usuarios.push(usuario)
-  })
+export async function guardarRol(id: string | null, datos: Partial<Pick<Rol, 'nombre' | 'permisos'>>): Promise<void> {
+  if (id) await api.patch(`/roles/${id}`, datos)
+  else await api.post('/roles', datos)
+  await refrescar('usuarios')
+}
+
+export async function borrarRol(id: string): Promise<void> {
+  await api.del(`/roles/${id}`)
+  await refrescar('usuarios')
 }
 
 export function tienePermiso(usuario: Usuario | null | undefined, permiso: Permiso): boolean {

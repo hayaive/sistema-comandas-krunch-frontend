@@ -1,8 +1,38 @@
 import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from 'react'
+import { mensajeError } from '../lib/api'
 
 const ToastCtx = createContext<(msg: string) => void>(() => {})
 
 export const useToast = () => useContext(ToastCtx)
+
+/** Ejecuta una acción contra la API: ignora clics repetidos mientras está
+    en curso (no duplica pedidos ni cobros) y muestra el error de la API en
+    el toast. Devuelve undefined si falló. */
+export function useAccion() {
+  const toast = useToast()
+  const enCurso = useRef(false)
+  const [ocupado, setOcupado] = useState(false)
+  const run = useCallback(
+    async <T,>(fn: () => Promise<T>, ok?: string | ((r: T) => string)): Promise<T | undefined> => {
+      if (enCurso.current) return undefined
+      enCurso.current = true
+      setOcupado(true)
+      try {
+        const r = await fn()
+        if (ok) toast(typeof ok === 'function' ? ok(r) : ok)
+        return r
+      } catch (e) {
+        toast(mensajeError(e))
+        return undefined
+      } finally {
+        enCurso.current = false
+        setOcupado(false)
+      }
+    },
+    [toast],
+  )
+  return { ocupado, run }
+}
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [msg, setMsg] = useState('')

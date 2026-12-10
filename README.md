@@ -4,12 +4,16 @@ Sistema de comandas para un puesto de comida (pedidos, cocina, cobro, cierre
 del día, administración y menú en TV), construido por **Hayai** según el
 `DOCUMENTO-SISTEMA-KRUNCH.md`.
 
-- **Corre 100 % local, sin cuentas ni servidor**: los datos viven en el
-  navegador (localStorage) con la semilla cargada. Listo para trabajar.
-- **Listo para Supabase al desplegar**: migración SQL completa en
-  `supabase/migrations/` y cliente preparado en `src/data/supabase.ts`.
+- **Datos en la API**: todo (pedidos, cobros, cierres, menú, usuarios y
+  roles, tasa BCV, cartelera de TV) se guarda en Postgres a través de la API
+  NestJS (`../backend`). El navegador no guarda datos del negocio: solo los
+  tokens de la sesión (sessionStorage).
 
 ## Correrlo en local
+
+Necesita la API corriendo (ver `../backend/README.md`; por defecto en
+http://localhost:3100). Si está en otra dirección, ponla en `VITE_API_URL`
+(copia `.env.example` a `.env`).
 
 ```bash
 npm install
@@ -23,21 +27,16 @@ npm run build      # genera dist/
 npm run preview    # sirve dist/ en local
 ```
 
-## Usuarios y PIN de ejemplo (semilla)
+## Usuarios, roles y permisos
 
-| Usuario | PIN  | Permisos (atajo) |
-|---------|------|------------------|
-| María   | 3333 | Admin: los 9 permisos |
-| José    | 4444 | Personalizado: pedidos + cobrar — **desactivado** |
-
-Los permisos son **granulares y combinables por usuario** (pedidos, cocina,
-cobrar, cierre, cifras, platos, tasa, tv, usuarios); los atajos
-Mesero/Caja/Admin solo pre-marcan casillas. Los usuarios se **desactivan**,
-no se borran. El PIN se guarda como hash SHA-256, nunca en claro, y cada
-acción (pedido, cobro, cierre, anulación, cambio de tasa) queda firmada con
-el usuario que la hizo.
-
-> Cambia estos PIN desde Admin → Usuarios antes de usar el sistema en serio.
+Cada persona entra con **usuario y contraseña** y tiene **un rol**; los
+permisos (pedidos, cocina, cobrar, cierre, cifras, platos, tasa, tv,
+usuarios) vienen del rol. Mesero, Caja y Admin son roles de sistema; desde
+Admin → Usuarios se crean roles nuevos con su matriz de permisos. Los
+usuarios se **desactivan**, no se borran, y cada acción (pedido, edición,
+cobro, cierre, anulación, cambio de tasa) queda firmada por la API con el
+usuario de la sesión. El primer usuario es el admin que crea el seed del
+backend (`ADMIN_USERNAME` / `ADMIN_PASSWORD`).
 
 ## Módulos
 
@@ -55,8 +54,8 @@ el usuario que la hizo.
     tasa de cada uno, anulaciones con motivo, historial de días cerrados.
   - Platos (permiso `platos`): barra fija con buscador, filtro y
     «+ Nuevo plato»; alta/edición, disponibilidad, foto y visibilidad en TV.
-  - Usuarios (permiso `usuarios`): alta, permisos por casillas con atajos,
-    cambio de PIN y activación/desactivación.
+  - Usuarios (permiso `usuarios`): alta y edición de usuarios (nombre,
+    usuario, contraseña, rol, activo) y roles con su matriz de permisos.
   - Tasa BCV (permiso `tasa`): tasa vigente y su cambio, con **historial
     inmutable** (fecha, tasa anterior, tasa nueva y quién la cambió), más la
     configuración del negocio y el ancho de tickera (58/80 mm).
@@ -83,38 +82,20 @@ Regla de oro: **los precios viven en $; los bolívares siempre se calculan
 con la tasa vigente**, y quien no tenga el permiso de cifras no ve ninguna
 cifra de ventas en ningún módulo.
 
-## Datos locales
+## Datos y sincronización
 
-- Toda la base vive en localStorage bajo la clave `krunch-db-v1`.
-- Para volver a la semilla: borra esa clave (DevTools → Application →
-  Local Storage) y recarga.
-- La sincronización entre equipos/ventanas abiertas usa el evento
-  `storage` del navegador; al conectar Supabase pasa a ser en tiempo real
-  entre dispositivos.
-
-## Conectar Supabase (al desplegar)
-
-1. Crea el proyecto en [supabase.com](https://supabase.com).
-2. Aplica las migraciones en orden (SQL Editor o `supabase db push`):
-   - `supabase/migrations/0001_esquema.sql` — tablas del §9 del documento,
-     historial de tasa inmutable (trigger), RLS habilitada.
-   - `supabase/migrations/0002_semilla.sql` — la misma semilla de la app
-     local (categorías, 9 platos, métodos, configuración y los 4 usuarios
-     de ejemplo con su PIN en hash SHA-256 vía pgcrypto).
-3. Copia `.env.example` a `.env` y rellena:
-   - `VITE_SUPABASE_URL`
-   - `VITE_SUPABASE_ANON_KEY`
-4. El cliente queda creado en `src/data/supabase.ts` (se activa solo si las
-   variables existen). La capa de datos (`src/data/repo.ts` +
-   `src/data/actions.ts`) es el único punto a migrar: las pantallas no
-   cambian.
-
-> Nota: las políticas RLS de la migración son abiertas (app de un solo
-> puesto, equipos propios). Endurécelas si la app se expone fuera de la red
-> del local.
+- La API es la fuente de verdad: números de pedido, totales, tasa congelada
+  de cada cobro y cierres los calcula el servidor.
+- `src/lib/api.ts` añade el token a cada llamada, lo renueva una vez ante un
+  401 y cierra la sesión si no puede. `src/data/repo.ts` hidrata un store en
+  memoria según los permisos del usuario y mapea la forma de la API a los
+  tipos de `src/data/types.ts`; `src/data/actions.ts` son las mutaciones.
+- Entre equipos: Caja, Mesero y la tasa se refrescan cada 8 s (polling), y
+  `/tv` lee `GET /tv` (público) con el mismo intervalo.
 
 ## Despliegue (Vercel / Netlify / Railway)
 
+- Define `VITE_API_URL` con la URL pública de la API al compilar.
 - Build: `npm run build` · Salida: `dist/` · es una SPA: configura el
   *fallback* para que cualquier ruta devuelva `index.html` (en Vercel se
   detecta solo; en Netlify agrega un redirect `/* /index.html 200`), así
@@ -129,11 +110,11 @@ cifra de ventas en ningún módulo.
 
 ```
 src/
-  data/       tipos (§9), semilla, repositorio local, acciones, cliente Supabase
-  lib/        permisos (9 claves + atajos) y formatos ($ / Bs)
-  components/ iconos, tickets (pantalla e impresión), avisos, acceso por PIN
+  data/       tipos (§9), store hidratado desde la API + adaptadores, acciones
+  lib/        cliente de la API, etiquetas de permisos y formatos ($ / Bs)
+  components/ iconos, tickets (pantalla e impresión), avisos, login, tasa
   modules/    mesero · caja · admin (resumen, platos, usuarios) · tv
   styles/     tokens y componentes del Design System Krunch + estilos de la app
 public/       logo, fotos de platos, manifest y service worker
-supabase/     migraciones SQL (esquema + semilla)
+supabase/     migraciones SQL del prototipo anterior (sin uso: el esquema vigente está en ../backend)
 ```

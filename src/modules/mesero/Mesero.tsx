@@ -1,15 +1,18 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useDb } from '../../data/store'
-import { enviarPedido, type CartLinea } from '../../data/actions'
-import type { Plato, Usuario } from '../../data/types'
+import { editarPedido, enviarPedido, type EditLinea } from '../../data/actions'
+import type { Pedido, Plato, Usuario } from '../../data/types'
 import { fmtBsDe, fmtUsd } from '../../lib/format'
-import { useToast } from '../../components/Toast'
+import { useAccion } from '../../components/Toast'
 import { IconArrow, IconFlame, IconPlus, IconSearch } from '../../components/icons'
 
 /* MESERO · Toma de pedidos (§6.1). Sin cifras del negocio (§7.8):
-   el héroe solo muestra pedidos en curso, nunca ventas. */
+   el héroe solo muestra pedidos en curso, nunca ventas.
+   Con `editando`, la misma pantalla edita una comanda desde Caja: las
+   líneas existentes conservan su `itemId` (y el nombre/precio copiados al
+   vender, §9); los platos nuevos toman los de hoy. */
 
-interface Linea extends CartLinea {
+interface Linea extends EditLinea {
   key: string
 }
 
@@ -60,14 +63,25 @@ function vuelaAlCarrito(img: HTMLImageElement | null) {
   ).onfinish = () => clon.remove()
 }
 
-export function Mesero({ usuario }: { usuario: Usuario }) {
+export function Mesero({
+  editando,
+  onTerminar,
+}: {
+  usuario: Usuario
+  /** Pedido a editar (desde Caja). Sin él, se toma un pedido nuevo. */
+  editando?: Pedido
+  /** Al guardar (con el pedido que devolvió la API) o cancelar (null). */
+  onTerminar?: (p: Pedido | null) => void
+}) {
   const db = useDb()
-  const toast = useToast()
+  const { ocupado, run } = useAccion()
   const [catActiva, setCatActiva] = useState<string>('todo')
   const [busca, setBusca] = useState('')
-  const [lineas, setLineas] = useState<Linea[]>([])
-  const [referencia, setReferencia] = useState('')
-  const [notaGeneral, setNotaGeneral] = useState('')
+  const [lineas, setLineas] = useState<Linea[]>(() =>
+    (editando?.items ?? []).map((i) => ({ key: i.id, itemId: i.id, platoId: i.platoId, cantidad: i.cantidad, nota: i.nota })),
+  )
+  const [referencia, setReferencia] = useState(editando?.referencia ?? '')
+  const [notaGeneral, setNotaGeneral] = useState(editando?.notaGeneral ?? '')
   const [hojaAbierta, setHojaAbierta] = useState(false)
   const cartRef = useRef<HTMLElement>(null)
 
@@ -83,21 +97,28 @@ export function Mesero({ usuario }: { usuario: Usuario }) {
       p.nombre.toLowerCase().includes(busca.trim().toLowerCase()),
   )
 
-  const total = lineas.reduce((s, l) => {
-    const p = db.platos.find((x) => x.id === l.platoId)
-    return s + (p ? p.precioUsd * l.cantidad : 0)
-  }, 0)
+  // Nombre, precio y foto de cada línea: el copiado si ya existía en el pedido, el de hoy si es nueva.
+  const datos = (l: Linea) => {
+    const previo = editando?.items.find((i) => i.id === l.itemId)
+    const plato = db.platos.find((x) => x.id === l.platoId)
+    return {
+      nombre: previo?.nombrePlato ?? plato?.nombre ?? '—',
+      precio: previo?.precioUsd ?? plato?.precioUsd ?? 0,
+      foto: plato?.fotoUrl ?? '',
+    }
+  }
+  const total = lineas.reduce((s, l) => s + datos(l).precio * l.cantidad, 0)
   const totalAnimado = useCountUp(total)
   const numItems = lineas.reduce((s, l) => s + l.cantidad, 0)
 
-  const enCocina = db.pedidos.filter((p) => p.jornada === db.config.jornadaActual && p.estado === 'cocina').length
-  const porCobrar = db.pedidos.filter((p) => p.jornada === db.config.jornadaActual && p.estado === 'cobrar').length
+  const enCocina = db.vivos?.cocina ?? '—'
+  const porCobrar = db.vivos?.cobrar ?? '—'
 
   const agregar = (plato: Plato, ev: React.MouseEvent) => {
     const card = (ev.currentTarget as HTMLElement).closest('.dish')
     vuelaAlCarrito(card?.querySelector('img') ?? null)
     setLineas((ls) => {
-      const i = ls.findIndex((l) => l.platoId === plato.id && l.nota === '')
+      const i = ls.findIndex((l) => l.platoId === plato.id && l.nota === '' && !l.itemId)
       if (i >= 0) {
         const copia = [...ls]
         copia[i] = { ...copia[i], cantidad: copia[i].cantidad + 1 }
@@ -118,10 +139,18 @@ export function Mesero({ usuario }: { usuario: Usuario }) {
         .filter((l) => l.cantidad > 0),
     )
 
-  const enviar = () => {
+  const enviar = async () => {
     if (!lineas.length) return
-    const pedido = enviarPedido(db, usuario, lineas, referencia, notaGeneral)
-    toast(`Comanda #${pedido.numeroDia} enviada con éxito a la cocina`)
+    if (editando) {
+      const nuevo = await run(() => editarPedido(editando.id, lineas, referencia, notaGeneral))
+      if (nuevo) onTerminar?.(nuevo)
+      return
+    }
+    const pedido = await run(
+      () => enviarPedido(lineas.map((l) => ({ platoId: l.platoId!, cantidad: l.cantidad, nota: l.nota })), referencia, notaGeneral),
+      (p) => `Comanda #${p.numeroDia} enviada con éxito a la cocina`,
+    )
+    if (!pedido) return
     setLineas([])
     setReferencia('')
     setNotaGeneral('')
@@ -131,7 +160,7 @@ export function Mesero({ usuario }: { usuario: Usuario }) {
   const comanda = (
     <>
       <h3>
-        Comanda actual
+        {editando ? `Pedido #${editando.numeroDia}` : 'Comanda actual'}
         <button className="x-sheet" aria-label="Cerrar" onClick={() => setHojaAbierta(false)}>
           ×
         </button>
@@ -145,20 +174,20 @@ export function Mesero({ usuario }: { usuario: Usuario }) {
       <div className="cart-items">
         {lineas.length === 0 && <p className="empty-cart">Toca un plato para agregarlo.</p>}
         {lineas.map((l) => {
-          const p = db.platos.find((x) => x.id === l.platoId)!
+          const p = datos(l)
           return (
             <div className="citem" key={l.key}>
-              <img className="th" src={p.fotoUrl} alt="" />
+              <img className="th" src={p.foto} alt="" />
               <div className="nm">
                 {p.nombre}
-                <small>{fmtUsd(p.precioUsd)} c/u</small>
+                <small>{fmtUsd(p.precio)} c/u</small>
               </div>
               <span className="qty">
                 <button onClick={() => cambiarCantidad(l.key, -1)} aria-label="Quitar uno">−</button>
                 <b>{l.cantidad}</b>
                 <button onClick={() => cambiarCantidad(l.key, 1)} aria-label="Agregar uno">+</button>
               </span>
-              <span className="amt">{fmtUsd(p.precioUsd * l.cantidad)}</span>
+              <span className="amt">{fmtUsd(p.precio * l.cantidad)}</span>
               <input
                 className="nota-linea"
                 placeholder="Nota (ej.: sin cebolla)"
@@ -194,21 +223,39 @@ export function Mesero({ usuario }: { usuario: Usuario }) {
           <span>{fmtBsDe(total, tasa)}</span>
         </div>
       </div>
-      <button className={`send ${lineas.length ? 'ready' : ''}`} disabled={!lineas.length} onClick={enviar}>
-        Enviar comanda a cocina <IconArrow />
+      <button
+        className={`send ${lineas.length ? 'ready' : ''}`}
+        disabled={!lineas.length || ocupado}
+        onClick={() => void enviar()}
+      >
+        {editando
+          ? ocupado ? 'Guardando…' : 'Guardar cambios'
+          : ocupado ? 'Enviando…' : <>Enviar comanda a cocina <IconArrow /></>}
       </button>
+      {editando && (
+        <button type="button" className="uperm-btn" style={{ width: '100%', marginTop: 8 }} onClick={() => onTerminar?.(null)}>
+          Cancelar
+        </button>
+      )}
     </>
   )
 
   return (
     <section className="view on">
       <div className="hero">
-        <div>
-          <h2>¿Qué va a pedir?</h2>
-          <p>
-            Toca los platos, arma la comanda y envíala: sale impresa en cocina al instante.
-          </p>
-        </div>
+        {editando ? (
+          <div>
+            <h2>Editar el pedido #{editando.numeroDia}</h2>
+            <p>Ajusta la comanda y guarda los cambios{editando.estado === 'cocina' ? ': cocina recibe la versión corregida.' : '.'}</p>
+          </div>
+        ) : (
+          <div>
+            <h2>¿Qué va a pedir?</h2>
+            <p>
+              Toca los platos, arma la comanda y envíala: sale impresa en cocina al instante.
+            </p>
+          </div>
+        )}
         <img className="himg" src="/platos/plato-pepito.jpg" alt="" />
         <div className="stats">
           <div className="stat">

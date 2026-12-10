@@ -1,72 +1,93 @@
 import { useState } from 'react'
 import { useDb } from '../../data/store'
-import { hashPin } from '../../data/repo'
-import { guardarUsuario } from '../../data/actions'
-import type { Permiso, Usuario } from '../../data/types'
-import { ahoraIso, uid } from '../../lib/format'
-import { PERMISOS, PRESETS, etiquetaCorta, nombrePreset, type NombrePreset } from '../../lib/perms'
-import { useToast } from '../../components/Toast'
+import { borrarRol, guardarRol, guardarUsuario } from '../../data/actions'
+import type { Permiso, Rol, Usuario } from '../../data/types'
+import { fechaHora } from '../../lib/format'
+import { PERMISOS, etiquetaCorta } from '../../lib/perms'
+import { useAccion } from '../../components/Toast'
 import { SubTabs } from '../../components/SubTabs'
 
-/* ADMIN · Usuarios y permisos (§6.8), en sub-pestañas Usuarios · Matriz de atajos: permisos GRANULARES por usuario,
-   atajos que pre-marcan (Admin = todos), desactivar sin borrar y
-   restablecer PIN. La misma pantalla muestra la matriz de atajos. */
+/* ADMIN · Usuarios y roles (§6.8), en sub-pestañas Usuarios · Roles y permisos.
+   Cada usuario entra con su usuario y contraseña y tiene UN rol; los permisos
+   vienen del rol. Los usuarios se desactivan, no se borran. Las reglas las
+   aplica la API (el Admin conserva los 9 permisos, los roles de sistema no se
+   renombran ni se borran, nunca queda el sistema sin un usuario activo con
+   permiso de usuarios): si algo choca, el toast muestra su mensaje. */
+
+interface FormUsuario {
+  id: string | null
+  nombre: string
+  username: string
+  password: string
+  rolId: string
+  activo: boolean
+}
+
+const esAdmin = (r: Rol) => r.esSistema && r.nombre === 'Admin'
+
 export function UsuariosAdmin() {
   const db = useDb()
-  const toast = useToast()
+  const { ocupado, run } = useAccion()
   const [busca, setBusca] = useState('')
-  const [vista, setVista] = useState<'lista' | 'matriz'>('lista')
-  const [formAbierto, setFormAbierto] = useState(false)
-  const [nombre, setNombre] = useState('')
-  const [pin, setPin] = useState('')
-  const [permsForm, setPermsForm] = useState<Permiso[]>([...PRESETS.Mesero])
-  const [editandoId, setEditandoId] = useState<string | null>(null)
-  const [nuevoPin, setNuevoPin] = useState<Record<string, string>>({})
+  const [vista, setVista] = useState<'lista' | 'roles'>('lista')
+  const [form, setForm] = useState<FormUsuario | null>(null)
+  const [nuevoRol, setNuevoRol] = useState('')
+  const [permsRol, setPermsRol] = useState<Permiso[]>([])
 
-  const lista = db.usuarios.filter((u) => u.nombre.toLowerCase().includes(busca.trim().toLowerCase()))
+  const q = busca.trim().toLowerCase()
+  const lista = db.usuarios.filter((u) => u.nombre.toLowerCase().includes(q) || u.username.includes(q))
+  const rolMesero = db.roles.find((r) => r.nombre === 'Mesero') ?? db.roles[0]
 
-  const aplicarPresetForm = (nombrePresetSel: NombrePreset) => setPermsForm([...PRESETS[nombrePresetSel]])
+  const abrirNuevo = () =>
+    setForm({ id: null, nombre: '', username: '', password: '', rolId: rolMesero?.id ?? '', activo: true })
+  const abrirEditar = (u: Usuario) =>
+    setForm({ id: u.id, nombre: u.nombre, username: u.username, password: '', rolId: u.rol.id, activo: u.activo })
+  const campo = (parche: Partial<FormUsuario>) => setForm((f) => (f ? { ...f, ...parche } : f))
 
-  const crear = async (e: React.FormEvent) => {
+  const guardar = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!nombre.trim() || !/^\d{4}$/.test(pin)) {
-      toast('Nombre y un PIN de 4 dígitos')
-      return
-    }
-    if (permsForm.length === 0) {
-      toast('Marca al menos un permiso')
-      return
-    }
-    const pinHash = await hashPin(pin)
-    guardarUsuario({
-      id: uid(),
-      nombre: nombre.trim(),
-      permisos: permsForm,
-      pinHash,
-      activo: true,
-      creadoEl: ahoraIso(),
-    })
-    toast(`Usuario «${nombre.trim()}» creado (${nombrePreset(permsForm)})`)
-    setNombre('')
-    setPin('')
-    setPermsForm([...PRESETS.Mesero])
-    setFormAbierto(false)
+    if (!form) return
+    const f = form
+    const ok = await run(
+      async () => {
+        if (f.id) {
+          await guardarUsuario(f.id, {
+            nombre: f.nombre.trim(),
+            rolId: f.rolId,
+            activo: f.activo,
+            ...(f.password ? { password: f.password } : {}),
+          })
+        } else {
+          await guardarUsuario(null, {
+            nombre: f.nombre.trim(),
+            username: f.username.trim().toLowerCase(),
+            password: f.password,
+            rolId: f.rolId,
+          })
+        }
+        return true
+      },
+      f.id ? `Usuario «${f.nombre.trim()}» actualizado` : `Usuario «${f.nombre.trim()}» creado`,
+    )
+    if (ok) setForm(null)
   }
 
-  const togglePermiso = (u: Usuario, clave: Permiso, on: boolean) => {
-    const permisos = on ? [...u.permisos, clave] : u.permisos.filter((p) => p !== clave)
-    guardarUsuario({ ...u, permisos })
+  const togglePermisoRol = (r: Rol, clave: Permiso, on: boolean) => {
+    const permisos = on ? [...r.permisos, clave] : r.permisos.filter((p) => p !== clave)
+    void run(() => guardarRol(r.id, { permisos }), `Rol ${r.nombre}: permisos actualizados`)
   }
 
-  const restablecerPin = async (u: Usuario) => {
-    const valor = nuevoPin[u.id] ?? ''
-    if (!/^\d{4}$/.test(valor)) {
-      toast('El PIN nuevo debe tener 4 dígitos')
-      return
+  const crearRol = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!nuevoRol.trim()) return
+    const ok = await run(async () => {
+      await guardarRol(null, { nombre: nuevoRol.trim(), permisos: permsRol })
+      return true
+    }, `Rol «${nuevoRol.trim()}» creado`)
+    if (ok) {
+      setNuevoRol('')
+      setPermsRol([])
     }
-    guardarUsuario({ ...u, pinHash: await hashPin(valor) })
-    setNuevoPin((m) => ({ ...m, [u.id]: '' }))
-    toast(`PIN de ${u.nombre} restablecido`)
   }
 
   return (
@@ -77,18 +98,13 @@ export function UsuariosAdmin() {
         onChange={setVista}
         tabs={[
           { id: 'lista', nombre: 'Usuarios', badge: db.usuarios.length },
-          { id: 'matriz', nombre: 'Matriz de atajos' },
+          { id: 'roles', nombre: 'Roles y permisos', badge: db.roles.length },
         ]}
         right={
           vista === 'lista' ? (
             <>
-              <input
-                type="search"
-                placeholder="Buscar usuario…"
-                value={busca}
-                onChange={(e) => setBusca(e.target.value)}
-              />
-              <button type="button" className="addbtn" onClick={() => setFormAbierto((v) => !v)}>
+              <input type="search" placeholder="Buscar usuario…" value={busca} onChange={(e) => setBusca(e.target.value)} />
+              <button type="button" className="addbtn" onClick={() => (form ? setForm(null) : abrirNuevo())}>
                 + Nuevo usuario
               </button>
             </>
@@ -97,125 +113,214 @@ export function UsuariosAdmin() {
       />
 
       {vista === 'lista' && (
-        <div className={`split panel ${formAbierto ? 'w-side' : 'one'}`}>
+        <div className={`split panel ${form ? 'w-side' : 'one'}`}>
           <div className="cardbox fill">
             <p className="cfg-note" style={{ marginTop: 0 }}>
-              Cada quien entra con su usuario y su PIN, y ve solo lo que sus permisos le dejan. Los permisos se marcan
-              uno a uno y todo queda firmado con su nombre. Los usuarios se desactivan, no se borran: el historial
-              conserva el nombre de quien hizo cada cosa.
+              Cada quien entra con su usuario y su contraseña, y ve solo lo que su rol le deja. Todo queda firmado con
+              su nombre. Los usuarios se desactivan, no se borran: el historial conserva quién hizo cada cosa.
             </p>
-        <div className="list-scroll">
-          {lista.map((u) => (
-            <div className={`urow ${u.activo ? '' : 'off'}`} key={u.id}>
-              <span className="uava">{u.nombre.charAt(0)}</span>
-              <div className="inf">
-                <b>{u.nombre}</b>
-                <span>
-                  {u.activo ? 'Activo' : 'Desactivado'} · {nombrePreset(u.permisos)} · entra con su PIN
-                </span>
-                <span className="uchips">
-                  {u.permisos.map((p) => (
-                    <span className="uchip" key={p}>
-                      {etiquetaCorta(p)}
+            <div className="list-scroll">
+              {lista.map((u) => (
+                <div className={`urow ${u.activo ? '' : 'off'}`} key={u.id}>
+                  <span className="uava">{u.nombre.charAt(0)}</span>
+                  <div className="inf">
+                    <b>{u.nombre}</b>
+                    <span>
+                      @{u.username} · {u.rol.nombre} · {u.activo ? 'Activo' : 'Desactivado'}
+                      {u.ultimaSesion ? ` · última sesión ${fechaHora(u.ultimaSesion)}` : ''}
                     </span>
-                  ))}
-                </span>
-              </div>
-              <button type="button" className="uperm-btn" onClick={() => setEditandoId(editandoId === u.id ? null : u.id)}>
-                Permisos
-              </button>
-              <label className="sw" title={u.activo ? 'Activo' : 'Desactivado'}>
-                <input
-                  type="checkbox"
-                  checked={u.activo}
-                  onChange={(e) => {
-                    guardarUsuario({ ...u, activo: e.target.checked })
-                    toast(e.target.checked ? `${u.nombre} activado` : `${u.nombre} desactivado — ya no puede entrar`)
-                  }}
-                />
-                <i />
-              </label>
-
-              {editandoId === u.id && (
-                <div className="uperm">
-                  <div className="presets">
-                    <span style={{ fontSize: '.8rem', fontWeight: 800, color: 'var(--mut)' }}>Atajos:</span>
-                    {(Object.keys(PRESETS) as NombrePreset[]).map((k) => (
-                      <button
-                        key={k}
-                        type="button"
-                        onClick={() => {
-                          guardarUsuario({ ...u, permisos: [...PRESETS[k]] })
-                          toast(`${u.nombre}: permisos de ${k}`)
-                        }}
-                      >
-                        {k}
-                        {k === 'Admin' ? ' (marca todos)' : ''}
-                      </button>
-                    ))}
+                    <span className="uchips">
+                      {u.permisos.map((p) => (
+                        <span className="uchip" key={p}>
+                          {etiquetaCorta(p)}
+                        </span>
+                      ))}
+                    </span>
                   </div>
-                  <div className="pgrid">
-                    {PERMISOS.map((p) => (
-                      <label key={p.clave}>
-                        <input
-                          type="checkbox"
-                          checked={u.permisos.includes(p.clave)}
-                          onChange={(e) => togglePermiso(u, p.clave, e.target.checked)}
-                        />
-                        {p.etiqueta}
-                      </label>
-                    ))}
-                  </div>
-                  <div className="pin-reset">
+                  <button type="button" className="uperm-btn" onClick={() => abrirEditar(u)}>
+                    Editar
+                  </button>
+                  <label className="sw" title={u.activo ? 'Activo' : 'Desactivado'}>
                     <input
-                      placeholder="PIN nuevo (4 dígitos)"
-                      inputMode="numeric"
-                      maxLength={4}
-                      value={nuevoPin[u.id] ?? ''}
-                      onChange={(e) => setNuevoPin((m) => ({ ...m, [u.id]: e.target.value.replace(/\D/g, '') }))}
+                      type="checkbox"
+                      checked={u.activo}
+                      disabled={ocupado}
+                      aria-label={`${u.nombre} activo`}
+                      onChange={(e) => {
+                        const activo = e.target.checked
+                        void run(
+                          () => guardarUsuario(u.id, { activo }),
+                          activo ? `${u.nombre} activado` : `${u.nombre} desactivado — ya no puede entrar`,
+                        )
+                      }}
                     />
-                    <button type="button" className="uperm-btn" onClick={() => void restablecerPin(u)}>
-                      Restablecer PIN
-                    </button>
-                  </div>
-                  <p className="cfg-note" style={{ marginTop: 8 }}>
-                    Marca solo lo que esta persona puede hacer. Los cambios aplican al instante.
-                  </p>
+                    <i />
+                  </label>
                 </div>
-              )}
+              ))}
+              {lista.length === 0 && <p className="cfg-note">Ningún usuario coincide con la búsqueda.</p>}
             </div>
-          ))}
-          {lista.length === 0 && <p className="cfg-note">Ningún usuario coincide con la búsqueda.</p>}
-        </div>
           </div>
-        {formAbierto && (
-          <div className="cardbox fill side-form">
-            <h3>
-              Nuevo usuario
-              <button type="button" className="uperm-btn x-close" onClick={() => setFormAbierto(false)} aria-label="Cerrar formulario">
-                ×
-              </button>
-            </h3>
+
+          {form && (
+            <div className="cardbox fill side-form">
+              <h3>
+                {form.id ? `Editar «${form.nombre || form.username}»` : 'Nuevo usuario'}
+                <button type="button" className="uperm-btn x-close" onClick={() => setForm(null)} aria-label="Cerrar formulario">
+                  ×
+                </button>
+              </h3>
+              <div className="box-scroll">
+                <form onSubmit={guardar}>
+                  <div className="newdish stack">
+                    <input
+                      placeholder="Nombre (ej.: María Pérez)"
+                      aria-label="Nombre"
+                      value={form.nombre}
+                      onChange={(e) => campo({ nombre: e.target.value })}
+                      maxLength={80}
+                      required
+                    />
+                    <input
+                      placeholder="Usuario para entrar (ej.: maria)"
+                      aria-label="Usuario"
+                      autoComplete="off"
+                      value={form.username}
+                      onChange={(e) => campo({ username: e.target.value.toLowerCase() })}
+                      disabled={!!form.id}
+                      pattern="[a-z0-9._\-]{3,32}"
+                      title="3 a 32 caracteres: letras minúsculas, números, punto, guion o guion bajo"
+                      required
+                    />
+                    <input
+                      type="password"
+                      placeholder={form.id ? 'Nueva contraseña (opcional)' : 'Contraseña (mín. 8 caracteres)'}
+                      aria-label={form.id ? 'Nueva contraseña' : 'Contraseña'}
+                      autoComplete="new-password"
+                      value={form.password}
+                      onChange={(e) => campo({ password: e.target.value })}
+                      minLength={8}
+                      maxLength={128}
+                      required={!form.id}
+                    />
+                    <select value={form.rolId} onChange={(e) => campo({ rolId: e.target.value })} aria-label="Rol" required>
+                      {db.roles.map((r) => (
+                        <option key={r.id} value={r.id}>
+                          {r.nombre}
+                        </option>
+                      ))}
+                    </select>
+                    {form.id && (
+                      <label className="cfg-check">
+                        <span>Activo</span>
+                        <span className="sw">
+                          <input type="checkbox" checked={form.activo} onChange={(e) => campo({ activo: e.target.checked })} />
+                          <i />
+                        </span>
+                      </label>
+                    )}
+                  </div>
+                  <button type="submit" className="cobrar" style={{ marginTop: 12, padding: '11px 22px' }} disabled={ocupado}>
+                    {ocupado ? 'Guardando…' : form.id ? 'Guardar cambios' : 'Crear usuario'}
+                  </button>
+                </form>
+                <p className="cfg-note">
+                  {form.id
+                    ? 'Cambiar la contraseña o desactivar al usuario cierra sus sesiones abiertas.'
+                    : 'Los permisos vienen del rol: ajústalos en «Roles y permisos».'}
+                </p>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {vista === 'roles' && (
+        <div className="split panel w-side">
+          <div className="cardbox fill">
+            <h3>Roles y permisos</h3>
             <div className="box-scroll">
-            <form onSubmit={crear}>
-              <div className="newdish">
-                <input placeholder="Nombre" value={nombre} onChange={(e) => setNombre(e.target.value)} required />
-                <select
-                  value={nombrePreset(permsForm)}
-                  onChange={(e) => aplicarPresetForm(e.target.value as NombrePreset)}
-                >
-                  <option value="Mesero">Mesero</option>
-                  <option value="Caja">Caja</option>
-                  <option value="Admin">Admin (todos)</option>
-                  <option value="Personalizado">Personalizado</option>
-                </select>
+              <table>
+                <thead>
+                  <tr>
+                    <th>Permiso</th>
+                    {db.roles.map((r) => (
+                      <th key={r.id}>
+                        {r.esSistema ? (
+                          r.nombre
+                        ) : (
+                          <input
+                            className="cat-name"
+                            defaultValue={r.nombre}
+                            key={`${r.id}-${r.nombre}`}
+                            aria-label={`Nombre del rol ${r.nombre}`}
+                            maxLength={40}
+                            onBlur={(e) => {
+                              const v = e.target.value.trim()
+                              if (v && v !== r.nombre) void run(() => guardarRol(r.id, { nombre: v }), 'Rol renombrado')
+                            }}
+                          />
+                        )}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {PERMISOS.map((p) => (
+                    <tr key={p.clave}>
+                      <td>{p.etiqueta}</td>
+                      {db.roles.map((r) => (
+                        <td key={r.id}>
+                          <input
+                            type="checkbox"
+                            checked={r.permisos.includes(p.clave)}
+                            disabled={ocupado || esAdmin(r)}
+                            aria-label={`${p.etiqueta} — ${r.nombre}`}
+                            onChange={(e) => togglePermisoRol(r, p.clave, e.target.checked)}
+                          />
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                  <tr>
+                    <td>Usuarios con el rol</td>
+                    {db.roles.map((r) => (
+                      <td key={r.id}>
+                        {r.usuarios}{' '}
+                        {!r.esSistema && (
+                          <button
+                            type="button"
+                            className="uperm-btn danger"
+                            disabled={ocupado}
+                            onClick={() => {
+                              if (window.confirm(`¿Borrar el rol «${r.nombre}»?`))
+                                void run(() => borrarRol(r.id), `Rol «${r.nombre}» borrado`)
+                            }}
+                          >
+                            Borrar
+                          </button>
+                        )}
+                      </td>
+                    ))}
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p className="cfg-note">
+              Mesero, Caja y Admin son roles del sistema: no se renombran ni se borran, y el Admin conserva siempre los
+              9 permisos. Un rol con usuarios asignados no se puede borrar.
+            </p>
+          </div>
+          <div className="cardbox self-start">
+            <h3>Nuevo rol</h3>
+            <form onSubmit={crearRol}>
+              <div className="newdish" style={{ gridTemplateColumns: '1fr' }}>
                 <input
-                  type="password"
-                  inputMode="numeric"
-                  maxLength={4}
-                  placeholder="PIN (4 dígitos)"
-                  value={pin}
-                  onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))}
+                  placeholder="Nombre del rol (ej.: Caja + platos)"
+                  aria-label="Nombre del rol"
+                  value={nuevoRol}
+                  onChange={(e) => setNuevoRol(e.target.value)}
+                  maxLength={40}
                   required
                 />
               </div>
@@ -224,55 +329,21 @@ export function UsuariosAdmin() {
                   <label key={p.clave}>
                     <input
                       type="checkbox"
-                      checked={permsForm.includes(p.clave)}
+                      checked={permsRol.includes(p.clave)}
                       onChange={(e) =>
-                        setPermsForm((ps) => (e.target.checked ? [...ps, p.clave] : ps.filter((x) => x !== p.clave)))
+                        setPermsRol((ps) => (e.target.checked ? [...ps, p.clave] : ps.filter((x) => x !== p.clave)))
                       }
                     />
                     {p.etiqueta}
                   </label>
                 ))}
               </div>
-              <button type="submit" className="cobrar" style={{ marginTop: 12, padding: '11px 22px' }}>
-                Crear usuario
+              <button type="submit" className="cobrar" style={{ marginTop: 12, padding: '11px 22px' }} disabled={ocupado}>
+                Crear rol
               </button>
             </form>
-            </div>
           </div>
-        )}
-
         </div>
-      )}
-
-      {vista === 'matriz' && (
-        <div className="cardbox fill panel">
-        <h3>Matriz de atajos</h3>
-        <div className="box-scroll">
-        <table>
-          <thead>
-            <tr>
-              <th>Permiso</th>
-              <th>Mesero</th>
-              <th>Caja</th>
-              <th>Admin</th>
-            </tr>
-          </thead>
-          <tbody>
-            {PERMISOS.map((p) => (
-              <tr key={p.clave}>
-                <td>{p.etiqueta}</td>
-                <td>{PRESETS.Mesero.includes(p.clave) ? '✅' : '—'}</td>
-                <td>{PRESETS.Caja.includes(p.clave) ? '✅' : '—'}</td>
-                <td>{PRESETS.Admin.includes(p.clave) ? '✅' : '—'}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        </div>
-        <p className="cfg-note">
-          Los atajos son el punto de partida: cada usuario puede quedar «Personalizado» combinando permisos (§4).
-        </p>
-      </div>
       )}
     </>
   )

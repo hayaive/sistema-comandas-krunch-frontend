@@ -15,6 +15,7 @@ body { margin: 0; background: #fff6e9; }
   background: #fff; border: 1.5px solid #f7e8d2; border-radius: 26px; box-shadow: var(--sh);
   padding: 28px 26px; width: min(430px, 100%); text-align: center;
 }
+.krunch .login-logo { display: flex; justify-content: center; }
 .krunch .login-logo img { height: 64px; width: auto; border-radius: 14px; }
 .krunch .login-card h1 { margin: 12px 0 2px; font-size: 1.45rem; letter-spacing: -.02em; }
 .krunch .login-sub { margin: 0 0 18px; color: var(--mut); font-weight: 600; font-size: .9rem; }
@@ -164,3 +165,6 @@ body { margin: 0; background: #fff6e9; }
   #print-root { display: block !important; }
   body { background: #fff !important; }
 }
+/* Chip de la tasa clicable (permiso `tasa`): mismo aspecto, foco visible. */
+.krunch button.rate { font: inherit; color: inherit; cursor: pointer; }
+.krunch button.rate:focus-visible { outline: 2px solid var(--org); outline-offset: 2px; }

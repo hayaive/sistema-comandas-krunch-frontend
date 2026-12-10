@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { useDb } from '../../data/store'
-import { update } from '../../data/repo'
-import { guardarTasa } from '../../data/actions'
+import { guardarNegocio, guardarTasa } from '../../data/actions'
 import type { Usuario } from '../../data/types'
 import { fechaHora, fmtBs } from '../../lib/format'
-import { useToast } from '../../components/Toast'
+import { useAccion, useToast } from '../../components/Toast'
+import { autorTasa, origenTasa } from '../../components/TasaModal'
 import { SubTabs } from '../../components/SubTabs'
 
 /* ADMIN · Tasa BCV (§6.7), en sub-pestañas: Tasa vigente · Histórico ·
@@ -14,17 +14,26 @@ import { SubTabs } from '../../components/SubTabs'
 export function TasaBcv({ usuario }: { usuario: Usuario }) {
   const db = useDb()
   const toast = useToast()
+  const { ocupado, run } = useAccion()
   const [tasaInput, setTasaInput] = useState(String(db.config.tasaBcv))
   const [vista, setVista] = useState<'vigente' | 'historico' | 'negocio'>('vigente')
 
   const guardarTasaClick = () => {
-    const nueva = parseFloat(tasaInput.replace(',', '.'))
-    if (!nueva || nueva <= 0) {
-      toast('Escribe una tasa válida')
+    const nueva = Number(tasaInput.trim().replace(',', '.'))
+    if (!Number.isFinite(nueva) || nueva <= 0) {
+      toast('Escribe una tasa mayor que 0')
       return
     }
-    guardarTasa(nueva, usuario)
-    toast(`Tasa BCV actualizada a ${fmtBs(nueva)} — quedó en el histórico`)
+    void run(
+      () => guardarTasa(nueva),
+      (c) => (c ? `Tasa BCV actualizada a ${fmtBs(nueva)} — quedó en el histórico` : 'Esa ya es la tasa vigente'),
+    )
+  }
+
+  /** Guarda un dato del negocio al salir del campo (no en cada tecla). */
+  const guardarCampo = (campo: 'nombreNegocio' | 'datosTicket', valor: string) => {
+    if (valor === db.config[campo]) return
+    void run(() => guardarNegocio({ [campo]: valor }), 'Configuración guardada')
   }
 
   return (
@@ -45,6 +54,7 @@ export function TasaBcv({ usuario }: { usuario: Usuario }) {
           <div className="kpi hl tasa-big">
             <small>Tasa vigente por $1</small>
             <b>{fmtBs(db.config.tasaBcv)}</b>
+            {db.tasaVigente && <span>{origenTasa(db.tasaVigente)}</span>}
             <span>Con esta tasa se calculan los precios en bolívares de todos los módulos y de la TV.</span>
           </div>
           <div className="cardbox">
@@ -54,9 +64,7 @@ export function TasaBcv({ usuario }: { usuario: Usuario }) {
               <span>
                 Bs{' '}
                 <input
-                  type="number"
-                  step="0.01"
-                  min="1"
+                  inputMode="decimal"
                   value={tasaInput}
                   onChange={(e) => setTasaInput(e.target.value)}
                 />{' '}
@@ -64,13 +72,13 @@ export function TasaBcv({ usuario }: { usuario: Usuario }) {
               </span>
             </label>
             <div style={{ marginTop: 12, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <button className="cobrar" style={{ padding: '10px 18px' }} onClick={guardarTasaClick}>
-                Guardar tasa
+              <button className="cobrar" style={{ padding: '10px 18px' }} onClick={guardarTasaClick} disabled={ocupado}>
+                {ocupado ? 'Guardando…' : 'Guardar tasa'}
               </button>
             </div>
             <p className="cfg-note">
               Cada cambio queda en el histórico, firmado con tu nombre, y cada cobro guarda la tasa con la que se
-              hizo.
+              hizo. El servidor además la sincroniza sola con el BCV.
             </p>
           </div>
         </div>
@@ -90,14 +98,18 @@ export function TasaBcv({ usuario }: { usuario: Usuario }) {
                 </tr>
               </thead>
               <tbody>
-                {[...db.tasaHistorial].reverse().map((h) => (
+                {db.tasaHistorial.map((h) => (
                   <tr key={h.id}>
                     <td>{fechaHora(h.creadoEl)}</td>
-                    <td className="r">{h.tasaAnterior.toLocaleString('es-VE', { minimumFractionDigits: 2 })}</td>
+                    <td className="r">
+                      {h.tasaAnterior === null ? '—' : h.tasaAnterior.toLocaleString('es-VE', { minimumFractionDigits: 2 })}
+                    </td>
                     <td className="r">
                       <b>{h.tasaNueva.toLocaleString('es-VE', { minimumFractionDigits: 2 })}</b>
                     </td>
-                    <td>{h.cambiadoPor}</td>
+                    <td>
+                      {h.origen === 'manual' ? autorTasa(h) : <span className="chip">{autorTasa(h)}</span>}
+                    </td>
                   </tr>
                 ))}
                 {db.tasaHistorial.length === 0 && (
@@ -121,24 +133,30 @@ export function TasaBcv({ usuario }: { usuario: Usuario }) {
             <label>
               Nombre del negocio
               <input
-                value={db.config.nombreNegocio}
-                onChange={(e) => update((d) => { d.config.nombreNegocio = e.target.value })}
+                defaultValue={db.config.nombreNegocio}
+                key={`n-${db.config.nombreNegocio}`}
+                maxLength={80}
+                onBlur={(e) => e.target.value.trim() && guardarCampo('nombreNegocio', e.target.value.trim())}
               />
             </label>
             <label>
               Datos que encabezan el ticket
               <input
-                value={db.config.datosTicket}
-                onChange={(e) => update((d) => { d.config.datosTicket = e.target.value })}
+                defaultValue={db.config.datosTicket}
+                key={`d-${db.config.datosTicket}`}
+                maxLength={500}
+                onBlur={(e) => guardarCampo('datosTicket', e.target.value)}
               />
             </label>
             <label>
               Ancho de la tickera
               <select
                 value={db.config.ticketAnchoMm}
-                onChange={(e) =>
-                  update((d) => { d.config.ticketAnchoMm = Number(e.target.value) as 58 | 80 })
-                }
+                disabled={ocupado}
+                onChange={(e) => {
+                  const ticketAnchoMm = Number(e.target.value) as 58 | 80
+                  void run(() => guardarNegocio({ ticketAnchoMm }), 'Ancho de la tickera guardado')
+                }}
               >
                 <option value={58}>58 mm</option>
                 <option value={80}>80 mm</option>
