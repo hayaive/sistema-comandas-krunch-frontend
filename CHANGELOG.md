@@ -4,6 +4,10 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) · Versiona
 Para publicar una versión: `npm version patch|minor|major --no-git-tag-version` y añade su entrada aquí.
 La versión de `package.json` se muestra en el footer y en la pantalla de acceso.
 
+## [2.5.1] - 2026-12-10
+### Corregido
+- Asignar un icono de categoría se sentía colgado: esperaba el PATCH y luego recargaba todo el catálogo (3 viajes a la API de ~0,5 s cada uno) con la pantalla bloqueada. Ahora el icono se aplica al instante y se guarda detrás (si la API falla, se revierte y avisa). Guardar/renombrar categorías y reordenarlas también dejan de recargar el catálogo.
+
 ## [2.5.0] - 2026-12-10
 ### Añadido
 - **Iconos 3D de categorías**: librería de 20 iconos glossy estilo Krunch (hamburguesa, pepito, perro, alitas, papas, tequeños, refresco, jugo, malta, postre, helado, café, combo, empanada, arepa, pizza, ensalada, parrilla, sándwich y salsa). En **Admin → Platos → Categorías**, el botón «Icono» abre el selector; la burbuja del Mesero muestra el icono elegido y «Todo» lleva el de combo. Sin icono, se sigue viendo la foto del primer plato. Requiere el backend v1.2.0 (columna `categorias.icono`).

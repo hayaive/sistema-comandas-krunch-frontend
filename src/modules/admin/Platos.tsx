@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { useDb } from '../../data/store'
 import { getSnapshot } from '../../data/repo'
-import { borrarCategoria, borrarPlato, guardarCartelera, guardarCategoria, guardarPlato, intercambiarCategorias, tienePermiso } from '../../data/actions'
+import { asignarIconoCategoria, borrarCategoria, borrarPlato, guardarCartelera, guardarCategoria, guardarPlato, intercambiarCategorias, tienePermiso } from '../../data/actions'
+import { mensajeError } from '../../lib/api'
 import type { Plato, Usuario } from '../../data/types'
 import { useAccion, useToast } from '../../components/Toast'
 import { SubTabs } from '../../components/SubTabs'
@@ -365,16 +366,12 @@ export function Platos({ usuario }: { usuario: Usuario }) {
                   className={categorias.find((c) => c.id === iconoDe)?.icono === ico.clave ? 'on' : ''}
                   title={ico.nombre}
                   aria-label={`Icono ${ico.nombre}`}
-                  disabled={ocupado}
-                  onClick={async () => {
-                    const ok = await run(
-                      async () => {
-                        await guardarCategoria(iconoDe, { icono: ico.clave })
-                        return true
-                      },
-                      `Icono «${ico.nombre}» puesto`,
-                    )
-                    if (ok) setIconoDe(null)
+                  onClick={() => {
+                    const id = iconoDe
+                    setIconoDe(null)
+                    asignarIconoCategoria(id, ico.clave)
+                      .then(() => toast(`Icono «${ico.nombre}» puesto`))
+                      .catch((e) => toast(mensajeError(e)))
                   }}
                 >
                   <img src={ico.src} alt="" />
@@ -383,16 +380,12 @@ export function Platos({ usuario }: { usuario: Usuario }) {
               <button
                 type="button"
                 className="ninguno"
-                disabled={ocupado}
-                onClick={async () => {
-                  const ok = await run(
-                    async () => {
-                      await guardarCategoria(iconoDe, { icono: null })
-                      return true
-                    },
-                    'Sin icono: se verá la foto del primer plato',
-                  )
-                  if (ok) setIconoDe(null)
+                onClick={() => {
+                  const id = iconoDe
+                  setIconoDe(null)
+                  asignarIconoCategoria(id, null)
+                    .then(() => toast('Sin icono: se verá la foto del primer plato'))
+                    .catch((e) => toast(mensajeError(e)))
                 }}
               >
                 Sin icono
