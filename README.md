@@ -27,8 +27,6 @@ npm run preview    # sirve dist/ en local
 
 | Usuario | PIN  | Permisos (atajo) |
 |---------|------|------------------|
-| Ana     | 1111 | Mesero: pedidos |
-| Luis    | 2222 | Caja: cocina, cobrar, cierre |
 | María   | 3333 | Admin: los 9 permisos |
 | José    | 4444 | Personalizado: pedidos + cobrar — **desactivado** |
 
