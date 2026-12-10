@@ -4,6 +4,10 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) · Versiona
 Para publicar una versión: `npm version patch|minor|major --no-git-tag-version` y añade su entrada aquí.
 La versión de `package.json` se muestra en el footer y en la pantalla de acceso.
 
+## [2.8.0] - 2026-12-10
+### Añadido
+- Pago mixto al cobrar (pedido de Elis): junto a los métodos aparece «Pago mixto» para repartir el total entre 2–6 métodos (ej. parte pago móvil, parte efectivo), con indicador de cuánto falta o sobra; solo cobra cuando suma exacto. El ticket y el cierre desglosan por método. Requiere backend v1.5.0.
+
 ## [2.7.0] - 2026-12-10
 ### Añadido
 - Foto del plato subida desde el equipo (pedido de Elis: nada de pegar URL): botón «Subir foto desde el equipo» en la ficha, con vista previa; la imagen se reduce a máx. 900 px en el navegador y se guarda en el servidor. Las fotos de referencia quedan como opción secundaria y se puede quitar la foto. Requiere backend v1.4.0.

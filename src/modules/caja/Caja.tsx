@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useDb } from '../../data/store'
-import { cobrarPedido, marcarListo, tienePermiso } from '../../data/actions'
+import { cobrarMixto, cobrarPedido, marcarListo, tienePermiso } from '../../data/actions'
 import type { Pedido, Usuario } from '../../data/types'
 import { AnularModal } from '../../components/AnularModal'
 import { Mesero } from '../mesero/Mesero'
@@ -37,6 +37,7 @@ export function Caja({ usuario }: { usuario: Usuario }) {
   const [aEditar, setAEditar] = useState<Pedido | null>(null)
   const [aAnular, setAAnular] = useState<Pedido | null>(null)
   const [cobradoOk, setCobradoOk] = useState<{ pedido: Pedido; metodo: string; montoBs: number | null; tasa: number } | null>(null)
+  const [mixto, setMixto] = useState<{ metodoId: string; monto: string }[] | null>(null)
 
 
   // Editar = la misma pantalla del Mesero, precargada con la comanda.
@@ -140,7 +141,13 @@ export function Caja({ usuario }: { usuario: Usuario }) {
                     <button className="uperm-btn danger" onClick={() => setAAnular(p)}>
                       Anular
                     </button>
-                    <button className="cobrar" onClick={() => setACobrar(p)}>
+                    <button
+                  className="cobrar"
+                  onClick={() => {
+                    setMixto(null)
+                    setACobrar(p)
+                  }}
+                >
                       Cobrar
                     </button>
                   </div>
@@ -199,29 +206,74 @@ export function Caja({ usuario }: { usuario: Usuario }) {
         <div className="veil on" onClick={(e) => e.target === e.currentTarget && setACobrar(null)}>
           <div>
             <TicketCard pedido={aCobrar} />
-            <div className="paym">
-              {db.metodos
-                .filter((m) => m.activo)
-                .map((m) => (
+            {!mixto ? (
+              <>
+                <div className="paym">
+                  {db.metodos
+                    .filter((m) => m.activo)
+                    .map((m) => (
+                      <button
+                        key={m.id}
+                        disabled={ocupado}
+                        onClick={async () => {
+                          const pedido = aCobrar
+                          const r = await run(() => cobrarPedido(pedido.id, m.id))
+                          if (!r?.length) return
+                          setCobradoOk({
+                            pedido,
+                            metodo: r[0].metodoNombre,
+                            montoBs: r[0].montoBs,
+                            tasa: r[0].tasaBcv,
+                          })
+                          setACobrar(null)
+                        }}
+                      >
+                        <span>{m.nombre}</span>
+                        <b>{m.moneda === 'bs' ? fmtBsDe(aCobrar.totalUsd, db.config.tasaBcv) : fmtUsd(aCobrar.totalUsd)}</b>
+                      </button>
+                    ))}
                   <button
-                    key={m.id}
                     disabled={ocupado}
-                    onClick={async () => {
-                      const pedido = aCobrar
-                      const r = await run(() => cobrarPedido(pedido.id, m.id))
-                      if (!r) return
-                      setCobradoOk({ pedido, metodo: r.metodoNombre, montoBs: r.montoBs, tasa: r.tasaBcv })
-                      setACobrar(null)
+                    onClick={() => {
+                      const activos = db.metodos.filter((m) => m.activo)
+                      setMixto([
+                        { metodoId: activos[0]?.id ?? '', monto: '' },
+                        { metodoId: activos[1]?.id ?? activos[0]?.id ?? '', monto: '' },
+                      ])
                     }}
                   >
-                    <span>{m.nombre}</span>
-                    <b>{m.moneda === 'bs' ? fmtBsDe(aCobrar.totalUsd, db.config.tasaBcv) : fmtUsd(aCobrar.totalUsd)}</b>
+                    <span>Pago mixto</span>
+                    <b>Parte y parte</b>
                   </button>
-                ))}
-            </div>
-            <p className="under">
-              {ocupado ? 'Cobrando…' : `Elige el método de pago para cobrar ${fmtUsd(aCobrar.totalUsd)}`}
-            </p>
+                </div>
+                <p className="under">
+                  {ocupado ? 'Cobrando…' : `Elige el método de pago para cobrar ${fmtUsd(aCobrar.totalUsd)}`}
+                </p>
+              </>
+            ) : (
+              <PagoMixto
+                total={aCobrar.totalUsd}
+                metodos={db.metodos.filter((m) => m.activo)}
+                partes={mixto}
+                setPartes={setMixto}
+                ocupado={ocupado}
+                onVolver={() => setMixto(null)}
+                onCobrar={async (partes) => {
+                  const pedido = aCobrar
+                  const r = await run(() => cobrarMixto(pedido.id, partes))
+                  if (!r?.length) return
+                  const bs = r.reduce((a, x) => a + (x.montoBs ?? 0), 0)
+                  setCobradoOk({
+                    pedido,
+                    metodo: `Pago mixto (${r.map((x) => `${x.metodoNombre} ${fmtUsd(x.montoUsd)}`).join(' + ')})`,
+                    montoBs: bs > 0 ? bs : null,
+                    tasa: r[0].tasaBcv,
+                  })
+                  setMixto(null)
+                  setACobrar(null)
+                }}
+              />
+            )}
           </div>
         </div>
       )}
@@ -264,5 +316,108 @@ export function Caja({ usuario }: { usuario: Usuario }) {
       )}
 
     </section>
+  )
+}
+
+/** Pago mixto: partes por método en $ que deben sumar el total exacto.
+    La última fila se completa sola con el restante si se deja vacía. */
+function PagoMixto({
+  total,
+  metodos,
+  partes,
+  setPartes,
+  ocupado,
+  onVolver,
+  onCobrar,
+}: {
+  total: number
+  metodos: { id: string; nombre: string; moneda: 'usd' | 'bs' }[]
+  partes: { metodoId: string; monto: string }[]
+  setPartes: (p: { metodoId: string; monto: string }[]) => void
+  ocupado: boolean
+  onVolver: () => void
+  onCobrar: (partes: { metodoId: string; montoUsd: number }[]) => void
+}) {
+  const num = (v: string) => Math.round(Number(v.replace(',', '.')) * 100) / 100 || 0
+  const suma = Math.round(partes.reduce((a, p) => a + num(p.monto), 0) * 100) / 100
+  const restante = Math.round((total - suma) * 100) / 100
+  const listo =
+    partes.length >= 2 &&
+    partes.every((p) => p.metodoId && num(p.monto) > 0) &&
+    restante === 0
+  return (
+    <div className="mixto">
+      <p className="under" style={{ marginTop: 0 }}>
+        Pago mixto de {fmtUsd(total)}: reparte el monto entre métodos.
+      </p>
+      {partes.map((p, i) => (
+        <div className="mixto-fila" key={i}>
+          <select
+            value={p.metodoId}
+            onChange={(e) =>
+              setPartes(partes.map((x, j) => (j === i ? { ...x, metodoId: e.target.value } : x)))
+            }
+          >
+            {metodos.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.nombre}
+              </option>
+            ))}
+          </select>
+          <input
+            type="number"
+            step="0.25"
+            min="0"
+            placeholder="Monto $"
+            value={p.monto}
+            onChange={(e) =>
+              setPartes(partes.map((x, j) => (j === i ? { ...x, monto: e.target.value } : x)))
+            }
+          />
+          {partes.length > 2 && (
+            <button
+              type="button"
+              className="uperm-btn peligro"
+              onClick={() => setPartes(partes.filter((_, j) => j !== i))}
+            >
+              Quitar
+            </button>
+          )}
+        </div>
+      ))}
+      <div className="mixto-fila">
+        <button
+          type="button"
+          className="uperm-btn"
+          disabled={partes.length >= 6}
+          onClick={() => setPartes([...partes, { metodoId: metodos[0]?.id ?? '', monto: '' }])}
+        >
+          + Otro método
+        </button>
+        <span className={restante === 0 ? 'mixto-ok' : 'mixto-falta'}>
+          {restante === 0
+            ? 'Suma exacta ✓'
+            : restante > 0
+              ? `Faltan ${fmtUsd(restante)}`
+              : `Sobran ${fmtUsd(-restante)}`}
+        </span>
+      </div>
+      <div className="mixto-fila">
+        <button type="button" className="uperm-btn" disabled={ocupado} onClick={onVolver}>
+          Volver
+        </button>
+        <button
+          type="button"
+          className="cobrar"
+          style={{ flex: 1, padding: '11px 18px' }}
+          disabled={ocupado || !listo}
+          onClick={() =>
+            onCobrar(partes.map((p) => ({ metodoId: p.metodoId, montoUsd: num(p.monto) })))
+          }
+        >
+          {ocupado ? 'Cobrando…' : `Cobrar ${fmtUsd(total)} mixto`}
+        </button>
+      </div>
+    </div>
   )
 }
