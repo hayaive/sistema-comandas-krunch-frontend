@@ -4,6 +4,10 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) · Versiona
 Para publicar una versión: `npm version patch|minor|major --no-git-tag-version` y añade su entrada aquí.
 La versión de `package.json` se muestra en el footer y en la pantalla de acceso.
 
+## [2.3.0] - 2026-12-10
+### Añadido
+- **Eliminar categorías** desde Admin → Platos → Categorías, con confirmación. La API ya lo soportaba (`DELETE /categorias/:id`); faltaba el botón. Una categoría con platos no se puede eliminar: el sistema avisa cuántos tiene para moverlos o eliminarlos primero.
+
 ## [2.2.2] - 2026-12-10
 ### Cambiado
 - El botón **TV** sale de la navegación principal: la configuración de la pantalla publicitaria vive dentro de **Admin → Pantalla TV** (la pestaña ya existía) y tener los dos botones confundía. El módulo Admin se muestra también a quien solo tiene el permiso de TV.

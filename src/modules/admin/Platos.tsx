@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useDb } from '../../data/store'
 import { getSnapshot } from '../../data/repo'
-import { borrarPlato, guardarCartelera, guardarCategoria, guardarPlato, intercambiarCategorias, tienePermiso } from '../../data/actions'
+import { borrarCategoria, borrarPlato, guardarCartelera, guardarCategoria, guardarPlato, intercambiarCategorias, tienePermiso } from '../../data/actions'
 import type { Plato, Usuario } from '../../data/types'
 import { useAccion, useToast } from '../../components/Toast'
 import { SubTabs } from '../../components/SubTabs'
@@ -318,6 +318,22 @@ export function Platos({ usuario }: { usuario: Usuario }) {
               onClick={() => void run(() => intercambiarCategorias(c, categorias[i + 1]))}
             >
               ↓
+            </button>
+            <button
+              type="button"
+              className="uperm-btn peligro"
+              disabled={ocupado}
+              onClick={() => {
+                const cuantos = db.platos.filter((p) => p.categoriaId === c.id).length
+                if (cuantos > 0) {
+                  toast(`«${c.nombre}» tiene ${cuantos} plato${cuantos === 1 ? '' : 's'}: muévelos a otra categoría o elimínalos primero`)
+                  return
+                }
+                if (window.confirm(`¿Eliminar la categoría «${c.nombre}»?`))
+                  void run(() => borrarCategoria(c.id), `Categoría «${c.nombre}» eliminada`)
+              }}
+            >
+              Eliminar
             </button>
           </div>
         ))}
