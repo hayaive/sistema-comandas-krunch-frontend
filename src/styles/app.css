@@ -1,0 +1,166 @@
+/* ==========================================================================
+   KRUNCH — estilos propios de la app real (lo que el prototipo no trae):
+   acceso con PIN, ajustes de formularios del Admin, TV a pantalla
+   completa e impresión térmica. El diseño de los módulos vive en
+   components.css / tv.css, extraídos del prototipo aprobado.
+   ========================================================================== */
+
+body { margin: 0; background: #fff6e9; }
+
+/* ---------- Acceso (login) ---------- */
+.krunch .login-wrap {
+  min-height: 100dvh; display: grid; place-items: center; padding: 22px 14px;
+}
+.krunch .login-card {
+  background: #fff; border: 1.5px solid #f7e8d2; border-radius: 26px; box-shadow: var(--sh);
+  padding: 28px 26px; width: min(430px, 100%); text-align: center;
+}
+.krunch .login-logo img { height: 64px; width: auto; border-radius: 14px; }
+.krunch .login-card h1 { margin: 12px 0 2px; font-size: 1.45rem; letter-spacing: -.02em; }
+.krunch .login-sub { margin: 0 0 18px; color: var(--mut); font-weight: 600; font-size: .9rem; }
+.krunch .login-pick { color: var(--mut); font-weight: 600; margin: 0 0 12px; }
+.krunch .login-users { display: grid; gap: 9px; }
+.krunch .login-user {
+  display: flex; align-items: center; gap: 12px; text-align: left;
+  background: #fffaf2; border: 1.5px solid var(--line); border-radius: 16px; padding: 11px 14px;
+  color: var(--ink); cursor: pointer; transition: .15s;
+}
+.krunch .login-user:hover { border-color: var(--org); transform: translateY(-1px); }
+.krunch .login-user b { display: block; font-size: 1rem; }
+.krunch .login-user small { color: var(--mut); font-weight: 700; }
+.krunch .pin-dots { display: flex; gap: 12px; justify-content: center; margin: 16px 0 6px; }
+.krunch .pin-dots span {
+  width: 17px; height: 17px; border-radius: 50%;
+  border: 2px solid #eccfa5; background: #fff; transition: .12s;
+}
+.krunch .pin-dots span.filled { background: var(--org); border-color: var(--org); transform: scale(1.1); }
+.krunch .pin-dots.shake { animation: shake .35s ease; }
+@keyframes shake {
+  20%, 60% { transform: translateX(-7px); }
+  40%, 80% { transform: translateX(7px); }
+}
+.krunch .login-field {
+  display: grid; gap: 6px; text-align: left; margin-bottom: 12px;
+  color: var(--mut); font-weight: 700; font-size: .85rem;
+}
+.krunch .login-field input {
+  height: 48px; border-radius: 14px; border: 1.5px solid var(--line); background: #fffaf2;
+  padding: 0 14px; font: inherit; font-size: 1rem; font-weight: 600; color: var(--ink);
+}
+.krunch .login-field input:focus { outline: 2px solid var(--org); outline-offset: 1px; border-color: var(--org); }
+.krunch .login-submit {
+  width: 100%; height: 50px; margin-top: 14px; border: 0; border-radius: 16px;
+  background: var(--org); color: #fff; font: inherit; font-size: 1rem; font-weight: 800; cursor: pointer;
+}
+.krunch .login-submit:disabled { opacity: .6; cursor: wait; }
+.krunch .login-error { color: #c22f1d; font-weight: 700; font-size: .88rem; margin: 6px 0 0; }
+.krunch .pin-pad {
+  display: grid; grid-template-columns: repeat(3, 74px); gap: 9px; justify-content: center; margin-top: 16px;
+}
+.krunch .pin-pad button {
+  height: 58px; border-radius: 16px; border: 1.5px solid var(--line); background: #fffaf2;
+  font-size: 1.25rem; font-weight: 800; color: var(--ink); cursor: pointer;
+}
+.krunch .pin-pad button:active { background: var(--org-soft); transform: scale(.96); }
+.krunch .login-back {
+  margin-top: 16px; border: 0; background: none; color: #c05e10; font-weight: 800; cursor: pointer;
+}
+.krunch .login-foot { margin: 20px 0 0; color: var(--mut); font-size: .78rem; }
+.krunch .login-foot a { color: #c05e10; font-weight: 700; }
+
+/* ---------- Cabecera: usuario y salida ---------- */
+.krunch .user-chip {
+  display: inline-flex; align-items: center; gap: 8px; font-weight: 800; font-size: .88rem;
+  background: #fff; border: 1.5px solid var(--line); border-radius: 999px; padding: 4px 12px 4px 4px;
+}
+.krunch .user-chip .uava { width: 30px; height: 30px; font-size: .85rem; }
+.krunch .salir-btn {
+  display: inline-flex; align-items: center; gap: 6px; border: 1.5px solid var(--line);
+  background: #fff; color: var(--mut); border-radius: 999px; padding: 8px 13px; font-weight: 800;
+  font-size: .82rem; cursor: pointer;
+}
+.krunch .salir-btn:hover { color: #c22f1d; border-color: #eec5bd; }
+.krunch .pill-link, .krunch .tab-link {
+  display: inline-flex; align-items: center; gap: 7px; text-decoration: none;
+  color: var(--mut); font-weight: 800; font-size: .85rem; padding: 8px 15px; border-radius: 999px;
+}
+.krunch .tab-link { flex: 1; flex-direction: column; gap: 3px; font-size: .66rem; padding: 7px 4px; }
+@media (max-width: 1080px) { .krunch .user-chip { display: none; } }
+
+/* ---------- Comanda: nota por línea ---------- */
+.krunch .nota-linea {
+  display: block; width: 100%; margin-top: 4px; border: 0; border-bottom: 1px dashed #ecd9c2;
+  background: transparent; font: inherit; font-size: .76rem; color: var(--ink); padding: 2px 0; outline: 0;
+}
+.krunch .nota-linea::placeholder { color: #c9ab84; }
+
+/* ---------- Admin: formularios ---------- */
+.krunch .cfg-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-top: 14px; }
+.krunch .cfg-grid label { display: grid; gap: 6px; font-weight: 700; font-size: .88rem; }
+.krunch .cfg-grid input, .krunch .cfg-grid select {
+  background: #fffaf2; border: 1.5px solid var(--line); border-radius: 12px; color: var(--ink);
+  padding: 10px 11px; font: inherit; font-size: .92rem; min-width: 0;
+}
+.krunch .cfg-check { display: flex !important; align-items: center; justify-content: space-between; gap: 12px; }
+.krunch .panel-form { box-shadow: none; border-style: dashed; margin-bottom: 14px; }
+.krunch .pin-reset { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+.krunch .pin-reset input {
+  background: #fff; border: 1.5px solid var(--line); border-radius: 10px; padding: 8px 11px;
+  font: inherit; font-size: .88rem; width: 190px;
+}
+.krunch .tv-toggle { display: inline-flex; align-items: center; gap: 7px; color: var(--mut); font-size: .78rem; font-weight: 800; }
+.krunch .foto-picker { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
+.krunch .foto-picker > span { font-weight: 700; font-size: .88rem; }
+.krunch .foto-picker button {
+  border: 2px solid transparent; background: none; padding: 0; border-radius: 12px; overflow: hidden; cursor: pointer;
+}
+.krunch .foto-picker button.on { border-color: var(--org); }
+.krunch .foto-picker img { width: 54px; height: 38px; object-fit: cover; display: block; }
+.krunch .foto-picker input {
+  flex: 1; min-width: 170px; background: #fffaf2; border: 1.5px solid var(--line); border-radius: 12px;
+  padding: 9px 11px; font: inherit; font-size: .88rem;
+}
+.krunch .foto-picker .foto-upload {
+  border: 1.5px dashed var(--org); color: var(--org); background: #fff4e6; border-radius: 12px;
+  padding: 9px 14px; font-weight: 700; font-size: .88rem; cursor: pointer;
+}
+.krunch .foto-picker .foto-upload:hover { background: #ffe9d2; }
+.krunch .foto-picker .foto-subida {
+  border: 2px solid var(--org); border-radius: 12px; overflow: hidden; display: inline-flex;
+}
+.krunch .cat-name {
+  border: 0; background: transparent; font: inherit; font-weight: 700; font-size: .94rem; color: var(--ink);
+  width: 100%; outline: 0; padding: 0;
+}
+.krunch .cat-name:focus { border-bottom: 1.5px dashed var(--org); }
+
+/* ---------- TV a pantalla completa ---------- */
+.krunch.tv-full { padding-bottom: 0; min-height: 100dvh; }
+.krunch.tv-full .tv { min-height: 100dvh; aspect-ratio: auto; }
+.krunch .tv-off {
+  min-height: 100dvh; display: grid; place-items: center; align-content: center; gap: 14px;
+  color: var(--mut); font-weight: 700; text-align: center; padding: 20px;
+}
+.krunch .tv-off .logo-card img { height: 58px; width: auto; border-radius: 12px; }
+
+/* ---------- Impresión térmica (§8) ---------- */
+#print-root { display: none; }
+.print-ticket {
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  color: #000; background: #fff; font-size: 12.5px; line-height: 1.45; padding: 4mm 2mm;
+}
+.print-ticket .pt-head { text-align: center; display: grid; gap: 1px; }
+.print-ticket .pt-head b { font-size: 14.5px; letter-spacing: .02em; }
+.print-ticket .pt-head span { font-size: 11px; letter-spacing: .14em; }
+.print-ticket .pt-sep { border-top: 1.5px dashed #000; margin: 7px 0; }
+.print-ticket .pt-row { display: flex; justify-content: space-between; gap: 10px; }
+.print-ticket .pt-total { font-weight: 800; font-size: 14px; }
+.print-ticket .pt-nota { font-size: 11.5px; padding-left: 10px; }
+.print-ticket .pt-foot { text-align: center; margin-top: 8px; font-size: 11.5px; }
+.print-ticket .pt-firma { text-align: center; margin-top: 3px; font-size: 11px; }
+
+@media print {
+  #root { display: none !important; }
+  #print-root { display: block !important; }
+  body { background: #fff !important; }
+}

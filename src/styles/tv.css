@@ -1,0 +1,89 @@
+/* ==========================================================================
+   KRUNCH TV — «el menú vivo» (pantalla del local, vista /tv del sistema).
+   OJO: el prototipo aprobado no trae la vista de TV; estas clases componen
+   las tres vistas aprobadas en el Design System de Krunch (Confirmaciones
+   + TV) con los MISMOS tokens y el mismo lenguaje del prototipo (héroe
+   degradado, tarjetas de plato, números de ticket). Si el diseño de la TV
+   cambia, cambia aquí y en el sistema a la vez.
+   La cartelera rota sola entre las pantallas que arman las secciones
+   y la plantilla elegida; todo se controla desde el Admin → Pantalla TV
+   (editor de cartelera: secciones, diseño, precios y rotación).
+   ========================================================================== */
+
+.krunch .tv {
+  background: var(--bg);
+  aspect-ratio: 16 / 9;
+  display: flex;
+  flex-direction: column;
+  padding: 26px 34px;
+  gap: 18px;
+  overflow: hidden;
+}
+.krunch .tv-head { display: flex; align-items: center; gap: 16px; }
+.krunch .tv-head .logo-card { background: #fff; border-radius: 14px; padding: 6px 12px; box-shadow: var(--sh-sm); }
+.krunch .tv-head .logo-card img { height: 46px; width: auto; display: block; border-radius: 9px; }
+.krunch .tv-head h2 { margin: 0; font-size: 1.9rem; font-weight: 800; letter-spacing: -.02em; }
+.krunch .tv-head p { margin: 0; color: var(--mut); font-weight: 600; }
+.krunch .tv-head .sp { flex: 1; }
+.krunch .tv-rate { background: #fff; border: 1.5px solid #ffd9ae; border-radius: 999px; padding: 8px 16px; font-weight: 800; box-shadow: var(--sh-sm); font-variant-numeric: tabular-nums; }
+.krunch .tv-rate small { color: #c05e10; font-size: .66rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; margin-right: 7px; }
+
+/* Vista 1 · Menú vivo */
+.krunch .tv-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; flex: 1; }
+.krunch .tv-dish { background: #fff; border: 1.5px solid #f7e8d2; border-radius: 22px; padding: 10px; display: grid; gap: 6px; box-shadow: var(--sh-sm); align-content: start; }
+.krunch .tv-dish img { width: 100%; aspect-ratio: 3 / 1.6; object-fit: contain; background: #fdf3e3; border-radius: 14px; display: block; }
+.krunch .tv-dish .nm { font-weight: 800; font-size: 1.12rem; line-height: 1.2; padding: 0 4px; }
+.krunch .tv-dish .pr { display: flex; align-items: baseline; gap: 9px; padding: 0 4px 4px; }
+.krunch .tv-dish .pr b { color: var(--org); font-size: 1.5rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.krunch .tv-dish .pr span { color: var(--mut); font-weight: 600; font-variant-numeric: tabular-nums; }
+.krunch .tv-dish.agotado { opacity: .45; }
+.krunch .tv-dish .st-agotado { justify-self: start; margin: 0 4px 4px; background: #f3e3cd; color: #9a5200; font-size: .7rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; padding: 3px 9px; border-radius: 999px; }
+
+/* Vista 2 · Destacado del día */
+.krunch .tv-destacado {
+  flex: 1; border-radius: 26px; color: #fff; position: relative; overflow: hidden;
+  background: linear-gradient(120deg, var(--org) 0%, var(--org2) 78%);
+  display: flex; align-items: center; gap: 26px; padding: 30px 36px;
+  box-shadow: 0 22px 38px -18px rgba(242, 84, 27, .55);
+}
+.krunch .tv-destacado::after { content: ''; position: absolute; right: -60px; top: -80px; width: 240px; height: 240px; border-radius: 50%; background: rgba(255, 197, 49, .35); }
+.krunch .tv-destacado .badge { display: inline-block; background: var(--yel); color: #6b4300; font-weight: 800; font-size: .8rem; letter-spacing: .09em; text-transform: uppercase; padding: 5px 13px; border-radius: 999px; }
+.krunch .tv-destacado h3 { margin: 10px 0 4px; font-size: 2.9rem; font-weight: 800; letter-spacing: -.02em; line-height: 1.05; }
+.krunch .tv-destacado p { margin: 0; color: rgba(255, 255, 255, .88); font-size: 1.05rem; font-weight: 600; }
+.krunch .tv-destacado .precio { margin-top: 16px; display: flex; align-items: baseline; gap: 14px; font-variant-numeric: tabular-nums; }
+.krunch .tv-destacado .precio b { font-size: 3rem; font-weight: 800; }
+.krunch .tv-destacado .precio span { font-size: 1.15rem; font-weight: 700; color: rgba(255, 255, 255, .9); }
+.krunch .tv-destacado img { width: auto; height: auto; max-width: 340px; max-height: 250px; border-radius: 20px; transform: rotate(3deg); border: 3px solid rgba(255, 255, 255, .55); box-shadow: 0 18px 30px -12px rgba(120, 40, 0, .5); z-index: 1; flex: none; margin-left: auto; }
+
+/* Vista 3 · Pedidos listos */
+.krunch .tv-pedidos { flex: 1; display: grid; grid-template-columns: 1fr 1.25fr; gap: 18px; min-height: 0; }
+.krunch .tv-col { background: #fff; border: 1.5px solid #f7e8d2; border-radius: 22px; padding: 18px 20px; box-shadow: var(--sh-sm); }
+.krunch .tv-col h4 { margin: 0 0 12px; font-size: .82rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--mut); }
+.krunch .tv-col.listo { background: linear-gradient(120deg, var(--org), var(--org2)); border: 0; color: #fff; }
+.krunch .tv-col.listo h4 { color: rgba(255, 255, 255, .85); }
+.krunch .tv-nums { display: flex; flex-wrap: wrap; gap: 10px; }
+.krunch .tv-num { font-family: var(--krunch-font-mono, monospace); font-weight: 700; font-size: 1.7rem; background: #fff6e9; border: 1.5px solid var(--line); border-radius: 14px; padding: 6px 16px; font-variant-numeric: tabular-nums; }
+.krunch .tv-col.listo .tv-num { background: rgba(255, 255, 255, .16); border-color: rgba(255, 255, 255, .4); color: #fff; font-size: 2.3rem; }
+.krunch .tv-foot { text-align: center; color: var(--mut); font-size: .8rem; font-weight: 600; }
+.krunch .tv-foot b { color: var(--ink); }
+
+/* Vista · Fotográfica (cartelera): 3 fotos a pantalla completa */
+.krunch .tv-foto { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; min-height: 0; }
+.krunch .tv-foto-panel { margin: 0; position: relative; border-radius: 22px; overflow: hidden; box-shadow: var(--sh-sm); background: #fdf3e3; }
+.krunch .tv-foto-panel img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; }
+.krunch .tv-foto-panel figcaption { position: absolute; left: 0; right: 0; bottom: 0; padding: 34px 18px 14px; color: #fff; font-weight: 800; font-size: 1.35rem; line-height: 1.15; letter-spacing: -.01em; background: linear-gradient(transparent, rgba(40, 16, 2, .78)); }
+
+/* Vista · Menú con precios (cartelera): carta elegante por secciones */
+.krunch .tv-menu { flex: 1; background: #fff; border: 1.5px solid #f7e8d2; border-radius: 22px; box-shadow: var(--sh-sm); padding: 22px 30px; display: flex; flex-direction: column; justify-content: center; gap: 4px; min-height: 0; }
+.krunch .tv-menu-row { display: flex; align-items: baseline; gap: 14px; padding: 7px 0; }
+.krunch .tv-menu-row .nm { font-weight: 800; font-size: 1.28rem; line-height: 1.2; }
+.krunch .tv-menu-row .dots { flex: 1; border-bottom: 3px dotted #ecd9c2; transform: translateY(-5px); }
+.krunch .tv-menu-row .pr { display: flex; align-items: baseline; gap: 10px; font-variant-numeric: tabular-nums; }
+.krunch .tv-menu-row .pr b { color: var(--org); font-size: 1.45rem; font-weight: 800; }
+.krunch .tv-menu-row .pr span { color: var(--mut); font-weight: 600; font-size: 1.02rem; }
+.krunch .tv-menu-row.agotado .nm { color: var(--mut); }
+.krunch .tv-menu-row .st-agotado { background: #f3e3cd; color: #9a5200; font-size: .72rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; padding: 3px 10px; border-radius: 999px; }
+
+/* Cartelera sin pantallas */
+.krunch .tv-vacia { flex: 1; display: grid; place-items: center; background: #fff; border: 1.5px dashed #ecd9c2; border-radius: 22px; padding: 30px; }
+.krunch .tv-vacia p { margin: 0; color: var(--mut); font-weight: 700; font-size: 1.25rem; text-align: center; }

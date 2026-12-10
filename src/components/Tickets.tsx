@@ -1,0 +1,181 @@
+import type { Cierre, Pedido } from '../data/types'
+import { fmtBs, fmtUsd, hora } from '../lib/format'
+
+/* Tickets (§8). Dos familias:
+   - TicketCard: la tarjeta en pantalla del tablero de cocina (clases del
+     prototipo aprobado: .ticket con borde dentado).
+   - Los *Print: el papel térmico, monoespaciado, para la tickera. */
+
+export function TicketCard({
+  pedido,
+  children,
+}: {
+  pedido: Pedido
+  children?: React.ReactNode
+}) {
+  return (
+    <article className="ticket enter">
+      <div className="th">
+        <b>KRUNCH · #{pedido.numeroDia}</b>
+        <span className={`st ${pedido.estado === 'cobrar' ? 'listo' : ''}`}>
+          {pedido.estado === 'cobrar' ? 'Listo' : 'En cocina'}
+        </span>
+      </div>
+      <ul>
+        {pedido.items.map((i) => (
+          <li key={i.id}>
+            <span>
+              {i.cantidad} × {i.nombrePlato}
+              {i.nota ? <small style={{ display: 'block', opacity: 0.75 }}>↳ {i.nota}</small> : null}
+            </span>
+            <span>{fmtUsd(i.precioUsd * i.cantidad)}</span>
+          </li>
+        ))}
+      </ul>
+      {pedido.notaGeneral && (
+        <p style={{ fontSize: '.8rem', margin: '0 0 8px' }}>Nota: {pedido.notaGeneral}</p>
+      )}
+      <div className="tt">
+        <span>TOTAL</span>
+        <span>{fmtUsd(pedido.totalUsd)}</span>
+      </div>
+      <div className="tm">
+        <span>
+          Pedido #{pedido.numeroDia} · {pedido.tomadoPorNombre}
+        </span>
+        <span>{hora(pedido.creadoEl)}</span>
+      </div>
+      <p className="madeby">Hecho por Hayai</p>
+      {children}
+    </article>
+  )
+}
+
+/* ---------------- Papel térmico ---------------- */
+
+function LineasPedido({ pedido }: { pedido: Pedido }) {
+  return (
+    <>
+      {pedido.items.map((i) => (
+        <div key={i.id}>
+          <div className="pt-row">
+            <span>
+              {i.cantidad} x {i.nombrePlato}
+            </span>
+            <span>{fmtUsd(i.precioUsd * i.cantidad)}</span>
+          </div>
+          {i.nota && <div className="pt-nota">↳ {i.nota}</div>}
+        </div>
+      ))}
+      {pedido.notaGeneral && <div className="pt-nota">Nota: {pedido.notaGeneral}</div>}
+    </>
+  )
+}
+
+export function ComandaPrint({ pedido, negocio }: { pedido: Pedido; negocio: string }) {
+  return (
+    <div>
+      <div className="pt-head">
+        <b>{negocio.toUpperCase()} · COMANDA</b>
+        <span>EN COCINA</span>
+      </div>
+      <div className="pt-sep" />
+      <LineasPedido pedido={pedido} />
+      <div className="pt-sep" />
+      <div className="pt-row pt-total">
+        <span>TOTAL</span>
+        <span>{fmtUsd(pedido.totalUsd)}</span>
+      </div>
+      <div className="pt-foot">
+        Pedido #{pedido.numeroDia} · {pedido.tomadoPorNombre} · {hora(pedido.creadoEl)}
+      </div>
+      <div className="pt-firma">Hecho por Hayai</div>
+    </div>
+  )
+}
+
+export function CobroPrint({
+  pedido,
+  negocio,
+  metodoNombre,
+  montoBs,
+  tasaBcv,
+}: {
+  pedido: Pedido
+  negocio: string
+  metodoNombre: string
+  montoBs: number | null
+  tasaBcv: number
+}) {
+  return (
+    <div>
+      <div className="pt-head">
+        <b>{negocio.toUpperCase()}</b>
+        <span>TICKET DE COBRO</span>
+      </div>
+      <div className="pt-sep" />
+      <LineasPedido pedido={pedido} />
+      <div className="pt-sep" />
+      <div className="pt-row pt-total">
+        <span>TOTAL</span>
+        <span>{fmtUsd(pedido.totalUsd)}</span>
+      </div>
+      <div className="pt-row">
+        <span>Método</span>
+        <span>{metodoNombre}</span>
+      </div>
+      {montoBs !== null && (
+        <>
+          <div className="pt-row">
+            <span>En bolívares</span>
+            <span>{fmtBs(montoBs)}</span>
+          </div>
+          <div className="pt-row">
+            <span>Tasa BCV</span>
+            <span>{fmtBs(tasaBcv).replace('Bs ', '')} Bs/$</span>
+          </div>
+        </>
+      )}
+      <div className="pt-foot">
+        Pedido #{pedido.numeroDia} · {hora(pedido.creadoEl)}
+      </div>
+      <div className="pt-firma">Hecho por Hayai · ¡Gracias por su compra!</div>
+    </div>
+  )
+}
+
+export function CierrePrint({ cierre, negocio }: { cierre: Cierre; negocio: string }) {
+  return (
+    <div>
+      <div className="pt-head">
+        <b>{negocio.toUpperCase()}</b>
+        <span>CIERRE DEL DÍA · {cierre.fecha}</span>
+      </div>
+      <div className="pt-sep" />
+      <div className="pt-row pt-total">
+        <span>TOTAL VENDIDO</span>
+        <span>{fmtUsd(cierre.totalUsd)}</span>
+      </div>
+      <div className="pt-row">
+        <span>Pedidos cobrados</span>
+        <span>{cierre.numPedidos}</span>
+      </div>
+      <div className="pt-row">
+        <span>Ticket promedio</span>
+        <span>{fmtUsd(cierre.ticketPromedio)}</span>
+      </div>
+      <div className="pt-sep" />
+      <div style={{ fontWeight: 700, marginBottom: 2 }}>DESGLOSE POR MÉTODO</div>
+      {cierre.desgloseMetodos.map((d) => (
+        <div className="pt-row" key={d.metodo}>
+          <span>
+            {d.metodo} ({d.cantidad})
+          </span>
+          <span>{fmtUsd(d.montoUsd)}</span>
+        </div>
+      ))}
+      <div className="pt-foot">Cerrado por {cierre.cerradoPor}</div>
+      <div className="pt-firma">Hecho por Hayai</div>
+    </div>
+  )
+}

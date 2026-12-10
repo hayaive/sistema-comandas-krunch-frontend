@@ -1,0 +1,160 @@
+import { useEffect, useState } from 'react'
+import { StoreProvider, useDb } from './data/store'
+import type { Usuario } from './data/types'
+import { tienePermiso } from './data/actions'
+import { Login } from './components/Login'
+import { logout, restaurar } from './lib/api'
+import { PrintProvider } from './components/print'
+import { ToastProvider } from './components/Toast'
+import { IconAdmin, IconCaja, IconMesero, IconSalir, IconTv } from './components/icons'
+import { Mesero } from './modules/mesero/Mesero'
+import { Caja } from './modules/caja/Caja'
+import { Admin } from './modules/admin/Admin'
+import { Tv } from './modules/tv/Tv'
+
+type Modulo = 'mesero' | 'caja' | 'admin'
+
+function Shell() {
+  const db = useDb()
+  // Sesión de la API: undefined = comprobando la sesión guardada.
+  const [usuario, setUsuario] = useState<Usuario | null | undefined>(undefined)
+
+  useEffect(() => {
+    void restaurar().then(setUsuario)
+  }, [])
+
+  const modulos: { id: Modulo; nombre: string; icono: React.ReactNode; visible: boolean }[] = [
+    { id: 'mesero', nombre: 'Mesero', icono: <IconMesero />, visible: tienePermiso(usuario, 'pedidos') },
+    {
+      id: 'caja',
+      nombre: 'Caja',
+      icono: <IconCaja />,
+      visible:
+        tienePermiso(usuario, 'cocina') || tienePermiso(usuario, 'cobrar') || tienePermiso(usuario, 'cierre'),
+    },
+    {
+      id: 'admin',
+      nombre: 'Admin',
+      icono: <IconAdmin />,
+      visible:
+        tienePermiso(usuario, 'cifras') ||
+        tienePermiso(usuario, 'tasa') ||
+        tienePermiso(usuario, 'platos') ||
+        tienePermiso(usuario, 'usuarios'),
+    },
+  ]
+  const visibles = modulos.filter((m) => m.visible)
+  const [modulo, setModulo] = useState<Modulo>('mesero')
+  const activo = visibles.some((m) => m.id === modulo) ? modulo : visibles[0]?.id
+
+  const pendientesCaja = db.pedidos.filter((p) => p.estado === 'cocina' || p.estado === 'cobrar').length
+
+  if (usuario === undefined) return null
+  if (!usuario) return <Login onLogin={setUsuario} />
+
+  const salir = () => {
+    void logout()
+    setUsuario(null)
+  }
+
+  return (
+    <>
+      <header className="top">
+        <span className="logo-card">
+          <img src="/logo-krunch.png" alt="Krunch" />
+        </span>
+        <div className="brand">
+          <b>Sistema de Comandas</b>
+          <span>Krunch · Puesto de comida</span>
+        </div>
+        <span className="sp" />
+        <span className="live">
+          <i /> En vivo
+        </span>
+        <span className="rate">
+          <small>Tasa BCV</small>
+          <b style={{ fontVariantNumeric: 'tabular-nums' }}>
+            Bs {db.config.tasaBcv.toLocaleString('es-VE', { minimumFractionDigits: 2 })}
+          </b>
+        </span>
+        <nav className="pill" id="nav">
+          {visibles.map((m) => (
+            <button key={m.id} className={activo === m.id ? 'on' : ''} onClick={() => setModulo(m.id)}>
+              {m.icono}
+              {m.nombre}
+              {m.id === 'caja' && pendientesCaja > 0 && <span className="bdg">{pendientesCaja}</span>}
+            </button>
+          ))}
+          {tienePermiso(usuario, 'tv') && (
+            <a className="pill-link" href="/tv" target="_blank" rel="noreferrer">
+              <IconTv /> TV
+            </a>
+          )}
+        </nav>
+        <span className="user-chip" title={`Permisos: ${usuario.permisos.join(', ')}`}>
+          <span className="uava">{usuario.nombre.charAt(0)}</span>
+          {usuario.nombre}
+        </span>
+        <button className="salir-btn" onClick={salir} title="Salir">
+          <IconSalir /> Salir
+        </button>
+      </header>
+
+      <main>
+        {activo === 'mesero' && <Mesero usuario={usuario} />}
+        {activo === 'caja' && <Caja usuario={usuario} />}
+        {activo === 'admin' && <Admin usuario={usuario} />}
+        {!activo && (
+          <section className="view on">
+            <div className="none-msg">Tu usuario no tiene permisos para usar ningún módulo todavía.</div>
+          </section>
+        )}
+      </main>
+
+      <footer className="pagefoot">
+        <span>Krunch · Sistema de Comandas — v{__APP_VERSION__}</span>
+        <span>
+          Hecho por <b>Hayai</b> · hayai.com.ve
+        </span>
+      </footer>
+
+      <nav className="tabbar">
+        {visibles.map((m) => (
+          <button key={m.id} className={activo === m.id ? 'on' : ''} onClick={() => setModulo(m.id)}>
+            {m.icono}
+            {m.nombre}
+            {m.id === 'caja' && pendientesCaja > 0 && <span className="bdg">{pendientesCaja}</span>}
+          </button>
+        ))}
+        {tienePermiso(usuario, 'tv') && (
+          <a className="tab-link" href="/tv" target="_blank" rel="noreferrer">
+            <IconTv /> TV
+          </a>
+        )}
+      </nav>
+    </>
+  )
+}
+
+export default function App() {
+  // La vista /tv es pública (pantalla del local) y no pide login.
+  if (window.location.pathname === '/tv') {
+    return (
+      <StoreProvider>
+        <Tv />
+      </StoreProvider>
+    )
+  }
+  return (
+    <StoreProvider>
+      <PrintProvider>
+        {/* .krunch envuelve también al aviso (toast): sus estilos y su posición fija dependen de este ámbito */}
+        <div className="krunch">
+          <ToastProvider>
+            <Shell />
+          </ToastProvider>
+        </div>
+      </PrintProvider>
+    </StoreProvider>
+  )
+}

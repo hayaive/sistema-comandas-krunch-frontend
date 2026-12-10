@@ -1,0 +1,70 @@
+/* ==========================================================================
+   KRUNCH — DESIGN TOKENS
+   Fuente: DOCUMENTO-SISTEMA-KRUNCH.md, sección 10 (identidad propia de
+   Krunch, independiente de Hayai; de Hayai solo va la firma
+   «Hecho por Hayai»). Los valores coinciden con las variables reales
+   del prototipo aprobado (--bg, --org, --org2… en components.css).
+   ========================================================================== */
+
+:root {
+  /* ---- Paleta oficial Krunch (documento §10) --------------------------- */
+  --krunch-crema: #FFF6E9;          /* fondo general de la app */
+  --krunch-naranja: #F2541B;        /* primario, inicio del degradado */
+  --krunch-naranja-2: #FF8A3C;      /* primario, fin del degradado */
+  --krunch-degradado: linear-gradient(120deg, #F2541B, #FF8A3C);
+  --krunch-naranja-logo: #F07300;   /* naranja de referencia del logo */
+  --krunch-amarillo: #FFC531;       /* acento: detalles, destacados, confeti */
+  --krunch-tinta: #33190A;          /* texto principal, marrón-negro cálido */
+  --krunch-tinta-suave: #A07C5F;    /* texto secundario (--mut del prototipo) */
+  --krunch-linea: #F3E3CD;          /* bordes cálidos (--line) */
+  --krunch-naranja-suave: #FFE9D6;  /* fondos suaves (--org-soft) */
+  --krunch-tarjeta: #FFFFFF;        /* superficie de tarjetas */
+  --krunch-ok: #0E9F6E;             /* verde de «listo» / cobrar */
+  --krunch-ok-suave: #DCF5E8;
+
+  /* ---- Tipografía (la del prototipo aprobado: sistema) ------------------ */
+  --krunch-font-ui: system-ui, 'Segoe UI', Roboto, sans-serif;
+  --krunch-font-mono: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+
+  /* Escala real del prototipo (base 15 px, jerarquía por peso y tamaño) */
+  --type-base: 15px;
+  --type-display: clamp(1.55rem, 3.6vw, 2.15rem); /* titular del héroe, 800 */
+  --type-h3: 1.06rem;        /* títulos de tarjeta y panel, 700–800 */
+  --type-seccion: 1.15rem;   /* encabezados de tablero (Comandas en cocina) */
+  --type-body: 0.94rem;      /* texto de interfaz */
+  --type-small: 0.8rem;      /* texto secundario */
+  --type-caption: 0.68rem;   /* etiquetas en mayúsculas con tracking */
+  --type-precio: 1.1rem;     /* precio de tarjeta de plato, 800, naranja */
+  --type-total: 1.24rem;     /* total de la comanda, 800 */
+  --type-kpi: 1.6rem;        /* cifra grande del cierre */
+  --type-ticket: 0.86rem;    /* cuerpo del ticket, monoespaciada */
+
+  /* ---- Radios (prototipo) ------------------------------------------------ */
+  --r-lg: 26px;   /* tarjetas grandes, héroe, comanda */
+  --r-md: 18px;   /* tarjetas medianas */
+  --r-tarjeta-plato: 24px;
+  --r-foto: 16px;
+  --r-campo: 12px;
+  --r-pildora: 999px;  /* botones, buscadores, navegación */
+
+  /* ---- Sombras (prototipo) ----------------------------------------------- */
+  --sh: 0 18px 34px -18px rgba(190, 95, 15, .30);
+  --sh-sm: 0 10px 22px -12px rgba(190, 95, 15, .28);
+  --sh-boton: 0 16px 30px -12px rgba(242, 84, 27, .75);
+  --sh-heroe: 0 22px 38px -18px rgba(242, 84, 27, .55);
+
+  /* ---- Espaciado y controles ---------------------------------------------- */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --control-boton: 15px;      /* padding vertical del botón Enviar */
+  --control-interruptor: 46px; /* ancho del interruptor .sw (26 px de alto) */
+  --ticket-ancho: 258px;       /* columna mínima del tablero de cocina */
+
+  /* ---- Movimiento (parte del producto, documento §10) ---------------------- */
+  --motion-pop: pop .4s cubic-bezier(.2, .9, .3, 1.15) both;
+  --motion-feedin: feedin .6s cubic-bezier(.3, .7, .3, 1) both;
+  --motion-vin: vin .3s ease;
+}
