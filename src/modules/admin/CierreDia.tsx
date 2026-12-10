@@ -1,0 +1,145 @@
+import { useMemo, useState } from 'react'
+import { useDb } from '../../data/store'
+import { cerrarDia } from '../../data/actions'
+import type { Cierre } from '../../data/types'
+import { fmtBsDe, fmtUsd, hora } from '../../lib/format'
+import { usePrint } from '../../components/print'
+import { CierrePrint } from '../../components/Tickets'
+import { confeti, useAccion } from '../../components/Toast'
+
+/* ADMIN · Cierre del día (§6.4): vive en Admin, no en Caja (corrección de
+   Elis 2026-12-10). Lo ve y lo hace quien tenga el permiso «cierre»
+   — el admin, o el usuario al que se le dé ese permiso. */
+export function CierreDia() {
+  const db = useDb()
+  const print = usePrint()
+  const { ocupado, run } = useAccion()
+  const [cierreObj, setCierreHecho] = useState<Cierre | null>(null)
+
+  // La API ya devuelve solo los cobros de la jornada abierta.
+  const pagosHoy = db.pagos
+  const totalDia = pagosHoy.reduce((s, p) => s + p.montoUsd, 0)
+  const promedio = pagosHoy.length ? totalDia / pagosHoy.length : 0
+  const desglose = useMemo(() => {
+    const map = new Map<string, { montoUsd: number; montoBs: number; cantidad: number }>()
+    for (const pg of pagosHoy) {
+      const e = map.get(pg.metodoNombre) ?? { montoUsd: 0, montoBs: 0, cantidad: 0 }
+      e.montoUsd += pg.montoUsd
+      e.montoBs += pg.montoBs ?? 0
+      e.cantidad += 1
+      map.set(pg.metodoNombre, e)
+    }
+    return [...map.entries()].map(([metodo, v]) => ({ metodo, ...v }))
+  }, [pagosHoy])
+  const maxMetodo = Math.max(1, ...desglose.map((d) => d.montoUsd))
+
+  return (
+    <>
+  
+    <div className="subview on">
+      <div className="kpis">
+        <div className="kpi hl">
+          <small>Total vendido</small>
+          <b>{fmtUsd(totalDia)}</b>
+          <span>{fmtBsDe(totalDia, db.config.tasaBcv)}</span>
+        </div>
+        <div className="kpi">
+          <small>Pedidos cobrados</small>
+          <b>{pagosHoy.length}</b>
+          <span>del día de hoy</span>
+        </div>
+        <div className="kpi">
+          <small>Ticket promedio</small>
+          <b>{fmtUsd(promedio)}</b>
+          <span>por pedido</span>
+        </div>
+        <div className="kpi">
+          <small>Tasa BCV usada</small>
+          <b>{db.config.tasaBcv.toLocaleString('es-VE', { minimumFractionDigits: 2 })}</b>
+          <span>Bs por dólar</span>
+        </div>
+      </div>
+      <div className="cierre-grid">
+      <div className="cardbox fill">
+        <h3>Desglose por método de pago</h3>
+        <div className="box-scroll">
+          {desglose.map((d) => (
+            <div className="bar-row" key={d.metodo}>
+              <span>
+                {d.metodo} ({d.cantidad})
+              </span>
+              <span className="bar">
+                <i style={{ width: `${(d.montoUsd / maxMetodo) * 100}%` }} />
+              </span>
+              <span style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
+                {fmtUsd(d.montoUsd)}
+              </span>
+            </div>
+          ))}
+          {desglose.length === 0 && <p className="cfg-note">Sin cobros todavía: el desglose aparecerá aquí.</p>}
+        </div>
+      </div>
+      <div className="cardbox cierre-accion">
+        <h3>Cerrar el día</h3>
+        <p className="cfg-note" style={{ marginTop: 0 }}>
+          {pagosHoy.length} cobro{pagosHoy.length === 1 ? '' : 's'} · {fmtUsd(totalDia)} listos para el cierre.
+        </p>
+        <button
+          className="send"
+          disabled={pagosHoy.length === 0 || ocupado}
+          onClick={async () => {
+            const c = await run(cerrarDia)
+            if (!c) return
+            print(<CierrePrint cierre={c} negocio={db.config.nombreNegocio} />)
+            setCierreHecho(c)
+            confeti()
+          }}
+        >
+          {ocupado ? 'Cerrando…' : 'Cerrar el día e imprimir cierre'}
+        </button>
+        <p className="cfg-note">
+          Al cerrar, el día queda bloqueado en el historial del Admin y arranca una jornada nueva.
+        </p>
+      </div>
+      </div>
+    </div>
+  {cierreObj && (
+    <div className="veil on" onClick={(e) => e.target === e.currentTarget && setCierreHecho(null)}>
+      <div>
+        <article className="ticket enter">
+          <div className="th">
+            <b>CIERRE DEL DÍA</b>
+            <span className="st listo">{cierreObj.fecha}</span>
+          </div>
+          <ul>
+            <li>
+              <span>Total vendido</span>
+              <span>{fmtUsd(cierreObj.totalUsd)}</span>
+            </li>
+            <li>
+              <span>Pedidos cobrados</span>
+              <span>{cierreObj.numPedidos}</span>
+            </li>
+            <li>
+              <span>Ticket promedio</span>
+              <span>{fmtUsd(cierreObj.ticketPromedio)}</span>
+            </li>
+          </ul>
+          <div className="tm">
+            <span>Cerrado por {cierreObj.cerradoPor}</span>
+            <span>{hora(cierreObj.creadoEl)}</span>
+          </div>
+          <p className="madeby">Hecho por Hayai</p>
+        </article>
+        <p className="under">Ticket de cierre impreso ✓ El día quedó en el historial.</p>
+        <div style={{ textAlign: 'center', marginTop: 10 }}>
+          <button className="cobrar" style={{ padding: '11px 22px' }} onClick={() => setCierreHecho(null)}>
+            Empezar la nueva jornada
+          </button>
+        </div>
+      </div>
+    </div>
+  )}
+    </>
+  )
+}

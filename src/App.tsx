@@ -54,8 +54,7 @@ function Shell() {
       id: 'caja',
       nombre: 'Caja',
       icono: <IconCaja />,
-      visible:
-        tienePermiso(usuario, 'cocina') || tienePermiso(usuario, 'cobrar') || tienePermiso(usuario, 'cierre'),
+      visible: tienePermiso(usuario, 'cocina') || tienePermiso(usuario, 'cobrar'),
     },
     {
       id: 'admin',
@@ -66,7 +65,8 @@ function Shell() {
         tienePermiso(usuario, 'tasa') ||
         tienePermiso(usuario, 'platos') ||
         tienePermiso(usuario, 'usuarios') ||
-        tienePermiso(usuario, 'tv'),
+        tienePermiso(usuario, 'tv') ||
+        tienePermiso(usuario, 'cierre'),
     },
   ]
   const visibles = modulos.filter((m) => m.visible)
