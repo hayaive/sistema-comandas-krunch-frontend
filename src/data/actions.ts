@@ -121,16 +121,55 @@ export async function borrarPlato(id: string): Promise<void> {
 }
 
 export async function guardarCategoria(id: string | null, datos: Partial<Omit<Categoria, 'id'>>): Promise<void> {
-  if (id) await api.patch(`/categorias/${id}`, datos)
-  else await api.post('/categorias', datos)
-  await refrescar('catalogo')
+  // La respuesta ya trae la categoría guardada: se aplica al snapshot sin
+  // volver a pedir todo el catálogo (cada viaje a la API tarda ~0,5 s).
+  const guardada = id
+    ? await api.patch<Categoria>(`/categorias/${id}`, datos)
+    : await api.post<Categoria>('/categorias', datos)
+  aplicar((db) => ({
+    categorias: id
+      ? db.categorias.map((c) => (c.id === id ? guardada : c))
+      : [...db.categorias, guardada],
+  }))
+}
+
+/** Asigna el icono 3D de una categoría al instante (optimista): la burbuja
+    cambia ya y el PATCH viaja detrás; si la API falla, se revierte. */
+export async function asignarIconoCategoria(id: string, icono: string | null): Promise<void> {
+  const antes = getSnapshot().categorias.find((c) => c.id === id)?.icono ?? null
+  aplicar((db) => ({
+    categorias: db.categorias.map((c) => (c.id === id ? { ...c, icono } : c)),
+  }))
+  try {
+    const guardada = await api.patch<Categoria>(`/categorias/${id}`, { icono })
+    aplicar((db) => ({
+      categorias: db.categorias.map((c) => (c.id === id ? guardada : c)),
+    }))
+  } catch (e) {
+    aplicar((db) => ({
+      categorias: db.categorias.map((c) => (c.id === id ? { ...c, icono: antes } : c)),
+    }))
+    throw e
+  }
 }
 
 /** Intercambia el orden de dos categorías. */
 export async function intercambiarCategorias(a: Categoria, b: Categoria): Promise<void> {
-  await api.patch(`/categorias/${a.id}`, { orden: b.orden })
-  await api.patch(`/categorias/${b.id}`, { orden: a.orden })
-  await refrescar('catalogo')
+  // Optimista y en paralelo: sin esperar dos PATCH en serie ni recargar el catálogo.
+  aplicar((db) => ({
+    categorias: db.categorias.map((c) =>
+      c.id === a.id ? { ...c, orden: b.orden } : c.id === b.id ? { ...c, orden: a.orden } : c,
+    ),
+  }))
+  try {
+    await Promise.all([
+      api.patch(`/categorias/${a.id}`, { orden: b.orden }),
+      api.patch(`/categorias/${b.id}`, { orden: a.orden }),
+    ])
+  } catch (e) {
+    await refrescar('catalogo').catch(() => {})
+    throw e
+  }
 }
 
 /** Elimina una categoría vacía. Si tiene platos, la API responde 409
