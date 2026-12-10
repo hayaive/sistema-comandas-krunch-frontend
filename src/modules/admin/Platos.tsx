@@ -5,6 +5,7 @@ import { borrarCategoria, borrarPlato, guardarCartelera, guardarCategoria, guard
 import type { Plato, Usuario } from '../../data/types'
 import { useAccion, useToast } from '../../components/Toast'
 import { SubTabs } from '../../components/SubTabs'
+import { ICONOS_CATEGORIA, iconoCategoria } from '../../data/iconos3d'
 
 /* ADMIN · Platos (§6.5): sub-pestañas Menú · Categorías. En «Menú», buscador,
    filtro, contador y «+ Nuevo plato» siempre visibles en la barra — pensado
@@ -42,6 +43,7 @@ export function Platos({ usuario }: { usuario: Usuario }) {
   const [fotoUrl, setFotoUrl] = useState(FOTOS_SEMILLA[0])
   const [nuevaCat, setNuevaCat] = useState('')
   const [vista, setVista] = useState<'menu' | 'categorias'>('menu')
+  const [iconoDe, setIconoDe] = useState<string | null>(null)
 
   const categorias = [...db.categorias].sort((a, b) => a.orden - b.orden)
   const lista = db.platos.filter(
@@ -289,6 +291,9 @@ export function Platos({ usuario }: { usuario: Usuario }) {
         <div className="box-scroll">
         {categorias.map((c, i) => (
           <div className="mrow" key={c.id}>
+            {iconoCategoria(c.icono) && (
+              <img className="cat-ico" src={iconoCategoria(c.icono)?.src} alt="" />
+            )}
             <div className="inf">
               <input
                 className="cat-name"
@@ -301,6 +306,15 @@ export function Platos({ usuario }: { usuario: Usuario }) {
               />
               <span>{db.platos.filter((p) => p.categoriaId === c.id).length} platos</span>
             </div>
+            <button
+              type="button"
+              className="uperm-btn"
+              disabled={ocupado}
+              aria-expanded={iconoDe === c.id}
+              onClick={() => setIconoDe(iconoDe === c.id ? null : c.id)}
+            >
+              Icono
+            </button>
             <button
               type="button"
               className="uperm-btn"
@@ -338,6 +352,54 @@ export function Platos({ usuario }: { usuario: Usuario }) {
           </div>
         ))}
         </div>
+        {iconoDe && categorias.some((c) => c.id === iconoDe) && (
+          <div className="icono-picker">
+            <p>
+              Icono de <b>{categorias.find((c) => c.id === iconoDe)?.nombre}</b>:
+            </p>
+            <div className="icono-grid">
+              {ICONOS_CATEGORIA.map((ico) => (
+                <button
+                  key={ico.clave}
+                  type="button"
+                  className={categorias.find((c) => c.id === iconoDe)?.icono === ico.clave ? 'on' : ''}
+                  title={ico.nombre}
+                  aria-label={`Icono ${ico.nombre}`}
+                  disabled={ocupado}
+                  onClick={async () => {
+                    const ok = await run(
+                      async () => {
+                        await guardarCategoria(iconoDe, { icono: ico.clave })
+                        return true
+                      },
+                      `Icono «${ico.nombre}» puesto`,
+                    )
+                    if (ok) setIconoDe(null)
+                  }}
+                >
+                  <img src={ico.src} alt="" />
+                </button>
+              ))}
+              <button
+                type="button"
+                className="ninguno"
+                disabled={ocupado}
+                onClick={async () => {
+                  const ok = await run(
+                    async () => {
+                      await guardarCategoria(iconoDe, { icono: null })
+                      return true
+                    },
+                    'Sin icono: se verá la foto del primer plato',
+                  )
+                  if (ok) setIconoDe(null)
+                }}
+              >
+                Sin icono
+              </button>
+            </div>
+          </div>
+        )}
         </div>
         <div className="cardbox self-start">
         <h3>Nueva categoría</h3>
@@ -359,7 +421,7 @@ export function Platos({ usuario }: { usuario: Usuario }) {
           <button type="submit" disabled={ocupado}>Crear</button>
         </form>
       
-        <p className="cfg-note">Las categorías salen como burbujas en el Mesero, en el orden que fijes aquí.</p>
+        <p className="cfg-note">Las categorías salen como burbujas en el Mesero, en el orden que fijes aquí. Con el botón «Icono» eliges su icono 3D; sin icono, la burbuja muestra la foto del primer plato.</p>
         </div>
         </div>
       )}

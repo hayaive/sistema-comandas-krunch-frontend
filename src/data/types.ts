@@ -16,6 +16,8 @@ export interface Categoria {
   id: string
   nombre: string
   orden: number
+  /** Clave del icono 3D elegido (data/iconos3d); null = foto del primer plato. */
+  icono: string | null
 }
 
 export interface Plato {
