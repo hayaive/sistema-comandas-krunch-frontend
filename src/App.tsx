@@ -9,6 +9,7 @@ import { logout, mensajeError, onSesionExpirada, restaurar } from './lib/api'
 import { PrintProvider } from './components/print'
 import { ToastProvider, useToast } from './components/Toast'
 import { IconAdmin, IconCaja, IconMesero, IconSalir, IconTv } from './components/icons'
+import { InstalarApp } from './components/InstalarApp'
 import { Mesero } from './modules/mesero/Mesero'
 import { Caja } from './modules/caja/Caja'
 import { Admin, type AdminTab } from './modules/admin/Admin'
@@ -80,6 +81,10 @@ function Shell() {
     setAdminTab('tv')
     setModulo('admin')
   }
+  const irAModulo = (m: Modulo) => {
+    if (m === 'admin' && enTv) setAdminTab('resumen')
+    setModulo(m)
+  }
 
   const pendientesCaja = db.pedidos.filter((p) => p.estado === 'cocina' || p.estado === 'cobrar').length
 
@@ -124,7 +129,7 @@ function Shell() {
         )}
         <nav className="pill" id="nav">
           {visibles.map((m) => (
-            <button key={m.id} className={activo === m.id && !(m.id === 'admin' && enTv) ? 'on' : ''} onClick={() => setModulo(m.id)}>
+            <button key={m.id} className={activo === m.id && !(m.id === 'admin' && enTv) ? 'on' : ''} onClick={() => irAModulo(m.id)}>
               {m.icono}
               {m.nombre}
               {m.id === 'caja' && pendientesCaja > 0 && <span className="bdg">{pendientesCaja}</span>}
@@ -140,6 +145,7 @@ function Shell() {
           <span className="uava">{usuario.nombre.charAt(0)}</span>
           {usuario.nombre}
         </span>
+        <InstalarApp />
         <button className="salir-btn" onClick={salir} title="Salir">
           <IconSalir /> Salir
         </button>
@@ -183,7 +189,7 @@ function Shell() {
 
       <nav className="tabbar">
         {visibles.map((m) => (
-          <button key={m.id} className={activo === m.id && !(m.id === 'admin' && enTv) ? 'on' : ''} onClick={() => setModulo(m.id)}>
+          <button key={m.id} className={activo === m.id && !(m.id === 'admin' && enTv) ? 'on' : ''} onClick={() => irAModulo(m.id)}>
             {m.icono}
             {m.nombre}
             {m.id === 'caja' && pendientesCaja > 0 && <span className="bdg">{pendientesCaja}</span>}

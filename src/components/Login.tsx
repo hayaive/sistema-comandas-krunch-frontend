@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { useDb } from '../data/store'
 import type { Usuario } from '../data/types'
 import { login } from '../lib/api'
+import { InstalarApp } from './InstalarApp'
 
 /* Acceso con usuario y contraseña contra la API (POST /auth/login). */
 export function Login({ onLogin }: { onLogin: (u: Usuario) => void }) {
@@ -64,6 +65,8 @@ export function Login({ onLogin }: { onLogin: (u: Usuario) => void }) {
         <button className="login-submit" type="submit" disabled={enviando}>
           {enviando ? 'Entrando…' : 'Iniciar sesión'}
         </button>
+
+        <InstalarApp className="login-instalar" />
 
         <p className="login-foot">
           Hecho por <b>Hayai</b> · <a href="/tv">Abrir vista TV</a> · v{__APP_VERSION__}

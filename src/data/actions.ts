@@ -113,6 +113,13 @@ export async function guardarPlato(id: string | null, datos: Partial<PlatoDatos>
   return plato
 }
 
+/** Elimina un plato del menú. El historial no se toca: pedido_items copia
+    nombre y precio, y su plato_id queda en null (on delete set null). */
+export async function borrarPlato(id: string): Promise<void> {
+  await api.del(`/platos/${id}`)
+  await refrescar('catalogo')
+}
+
 export async function guardarCategoria(id: string | null, datos: Partial<Omit<Categoria, 'id'>>): Promise<void> {
   if (id) await api.patch(`/categorias/${id}`, datos)
   else await api.post('/categorias', datos)
