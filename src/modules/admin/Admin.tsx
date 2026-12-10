@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { tienePermiso } from '../../data/actions'
 import type { Usuario } from '../../data/types'
 import { Resumen } from './Resumen'
@@ -15,10 +16,10 @@ import { MetodosPago } from './MetodosPago'
    (la tasa con su histórico, la TV y los métodos salieron del Resumen
    por corrección de Elis el 2026-12-09).
    Cada pestaña exige su permiso; sin permiso, ni aparece. */
-export type AdminTab = 'resumen' | 'platos' | 'usuarios' | 'tasa' | 'tv' | 'metodos'
+type Tab = 'resumen' | 'platos' | 'usuarios' | 'tasa' | 'tv' | 'metodos'
 
-export function Admin({ usuario, tab, onTab }: { usuario: Usuario; tab: AdminTab; onTab: (t: AdminTab) => void }) {
-  const tabs: { id: AdminTab; nombre: string; visible: boolean }[] = [
+export function Admin({ usuario }: { usuario: Usuario }) {
+  const tabs: { id: Tab; nombre: string; visible: boolean }[] = [
     { id: 'resumen', nombre: 'Resumen', visible: tienePermiso(usuario, 'cifras') },
     { id: 'platos', nombre: 'Platos', visible: tienePermiso(usuario, 'platos') },
     { id: 'usuarios', nombre: 'Usuarios', visible: tienePermiso(usuario, 'usuarios') },
@@ -31,6 +32,7 @@ export function Admin({ usuario, tab, onTab }: { usuario: Usuario; tab: AdminTab
     },
   ]
   const visibles = tabs.filter((t) => t.visible)
+  const [tab, setTab] = useState<Tab>(visibles[0]?.id ?? 'resumen')
   const activa = visibles.some((t) => t.id === tab) ? tab : visibles[0]?.id
 
   if (!visibles.length) {
@@ -45,7 +47,7 @@ export function Admin({ usuario, tab, onTab }: { usuario: Usuario; tab: AdminTab
     <section className="view on">
       <div className="admnav" role="tablist" aria-label="Secciones de administración">
         {visibles.map((t) => (
-          <button key={t.id} role="tab" aria-selected={activa === t.id} className={activa === t.id ? 'on' : ''} onClick={() => onTab(t.id)}>
+          <button key={t.id} role="tab" aria-selected={activa === t.id} className={activa === t.id ? 'on' : ''} onClick={() => setTab(t.id)}>
             {t.nombre}
           </button>
         ))}

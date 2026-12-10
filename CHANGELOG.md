@@ -4,6 +4,11 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) · Versiona
 Para publicar una versión: `npm version patch|minor|major --no-git-tag-version` y añade su entrada aquí.
 La versión de `package.json` se muestra en el footer y en la pantalla de acceso.
 
+## [2.2.2] - 2026-12-10
+### Cambiado
+- El botón **TV** sale de la navegación principal: la configuración de la pantalla publicitaria vive dentro de **Admin → Pantalla TV** (la pestaña ya existía) y tener los dos botones confundía. El módulo Admin se muestra también a quien solo tiene el permiso de TV.
+- El manifest ya referencia los iconos cuadrados subidos a `public/` (192, 512 y maskable) en vez del logo rectangular; el icono de iOS también pasa al cuadrado.
+
 ## [2.2.1] - 2026-12-10
 ### Corregido
 - El botón **Admin** de la navegación no hacía nada visible cuando se estaba en la configuración de la TV (ya se estaba dentro del módulo Admin, en su pestaña Pantalla TV). Ahora, al tocar Admin desde ahí, vuelve a la primera pestaña de Admin.
