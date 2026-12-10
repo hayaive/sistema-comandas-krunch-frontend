@@ -62,11 +62,21 @@ export async function marcarListo(pedidoId: string): Promise<void> {
   await refrescar('pedidos')
 }
 
-/** Un solo método por pedido en v1 (§15.3). La API congela SU tasa (§7.2). */
-export async function cobrarPedido(pedidoId: string, metodoId: string): Promise<Pago> {
-  const pago = aPago(await api.post<PagoApi>(`/pedidos/${pedidoId}/cobro`, { metodoId }))
+/** Cobro simple: un método por el total. La API congela SU tasa (§7.2). */
+export async function cobrarPedido(pedidoId: string, metodoId: string): Promise<Pago[]> {
+  const pagos = (await api.post<PagoApi[]>(`/pedidos/${pedidoId}/cobro`, { metodoId })).map(aPago)
   await refrescar('pedidos', 'pagos')
-  return pago
+  return pagos
+}
+
+/** Pago mixto: partes por método que suman el total exacto. */
+export async function cobrarMixto(
+  pedidoId: string,
+  partes: { metodoId: string; montoUsd: number }[],
+): Promise<Pago[]> {
+  const pagos = (await api.post<PagoApi[]>(`/pedidos/${pedidoId}/cobro`, { pagos: partes })).map(aPago)
+  await refrescar('pedidos', 'pagos')
+  return pagos
 }
 
 /** Anulación con motivo, registrada (§15.2). El pedido anulado NO suma en el cierre. */
