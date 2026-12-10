@@ -71,3 +71,11 @@ export const IconSalir = ({ size = 18 }: { size?: number }) => (
     <path d="M16 17l5-5-5-5M21 12H9" />
   </svg>
 )
+
+export const IconInstalar = ({ size = 19 }: { size?: number }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" {...base}>
+    <path d="M12 3v10" />
+    <path d="m7.5 9 4.5 4.5L16.5 9" />
+    <path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
+  </svg>
+)

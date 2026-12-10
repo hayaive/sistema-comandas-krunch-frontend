@@ -4,6 +4,10 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) · Versiona
 Para publicar una versión: `npm version patch|minor|major --no-git-tag-version` y añade su entrada aquí.
 La versión de `package.json` se muestra en el footer y en la pantalla de acceso.
 
+## [2.1.0] - 2026-12-10
+### Añadido
+- Botón **«Instalar app»** (PWA): en la pantalla de acceso y en el encabezado, para instalar Krunch como app en el móvil o la PC sin pasar por el menú del navegador. En iPhone muestra los pasos de Safari («Añadir a pantalla de inicio»); desaparece cuando la app ya está instalada.
+
 ## [2.0.1] - 2026-12-10
 ### Cambiado
 - El botón **TV** de la navegación (escritorio y móvil) ahora lleva a la configuración de la pantalla publicitaria (Admin → Pantalla TV) en vez de abrir la vista /tv en otra pestaña. La vista pública se sigue abriendo desde esa configuración («Ver TV») y desde la pantalla de acceso.
