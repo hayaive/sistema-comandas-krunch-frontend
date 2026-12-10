@@ -4,6 +4,10 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) · Versiona
 Para publicar una versión: `npm version patch|minor|major --no-git-tag-version` y añade su entrada aquí.
 La versión de `package.json` se muestra en el footer y en la pantalla de acceso.
 
+## [2.0.1] - 2026-12-10
+### Cambiado
+- El botón **TV** de la navegación (escritorio y móvil) ahora lleva a la configuración de la pantalla publicitaria (Admin → Pantalla TV) en vez de abrir la vista /tv en otra pestaña. La vista pública se sigue abriendo desde esa configuración («Ver TV») y desde la pantalla de acceso.
+
 ## [2.0.0] - 2026-12-09
 ### Cambiado (incompatible)
 - **Todos los datos se guardan en la base de datos vía la API**: categorías, platos, pedidos, cocina, cobros, cierres, tasa, métodos de pago, usuarios, roles, configuración y cartelera. Nada de negocio queda en localStorage (se limpia la clave vieja `krunch-db-v1`).

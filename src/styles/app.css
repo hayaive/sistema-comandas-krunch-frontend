@@ -81,11 +81,6 @@ body { margin: 0; background: #fff6e9; }
   font-size: .82rem; cursor: pointer;
 }
 .krunch .salir-btn:hover { color: #c22f1d; border-color: #eec5bd; }
-.krunch .pill-link, .krunch .tab-link {
-  display: inline-flex; align-items: center; gap: 7px; text-decoration: none;
-  color: var(--mut); font-weight: 800; font-size: .85rem; padding: 8px 15px; border-radius: 999px;
-}
-.krunch .tab-link { flex: 1; flex-direction: column; gap: 3px; font-size: .66rem; padding: 7px 4px; }
 @media (max-width: 1080px) { .krunch .user-chip { display: none; } }
 
 /* ---------- Comanda: nota por línea ---------- */
