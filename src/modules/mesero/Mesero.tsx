@@ -5,6 +5,7 @@ import type { Pedido, Plato, Usuario } from '../../data/types'
 import { fmtBsDe, fmtUsd } from '../../lib/format'
 import { useAccion } from '../../components/Toast'
 import { IconArrow, IconFlame, IconPlus, IconSearch } from '../../components/icons'
+import { iconoCategoria } from '../../data/iconos3d'
 
 /* MESERO · Toma de pedidos (§6.1). Sin cifras del negocio (§7.8):
    el héroe solo muestra pedidos en curso, nunca ventas.
@@ -283,7 +284,7 @@ export function Mesero({
             <div className="cats">
               <button className={`cat ${catActiva === 'todo' ? 'on' : ''}`} onClick={() => setCatActiva('todo')}>
                 <span className="bub">
-                  <IconFlame />
+                  <img src={iconoCategoria('combo')?.src} alt="" />
                 </span>
                 Todo
               </button>
@@ -294,7 +295,13 @@ export function Mesero({
                   onClick={() => setCatActiva(c.id)}
                 >
                   <span className="bub">
-                    {fotoCategoria(c.id) ? <img src={fotoCategoria(c.id)} alt="" /> : <IconFlame />}
+                    {iconoCategoria(c.icono) ? (
+                      <img src={iconoCategoria(c.icono)?.src} alt="" />
+                    ) : fotoCategoria(c.id) ? (
+                      <img src={fotoCategoria(c.id)} alt="" />
+                    ) : (
+                      <IconFlame />
+                    )}
                   </span>
                   {c.nombre}
                 </button>

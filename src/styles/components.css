@@ -330,3 +330,12 @@
 .krunch .tpl-opt b {display:block;font-size:.95rem}
 .krunch .tpl-opt span {color:var(--mut);font-size:.8rem}
 .krunch .tpl-opt.on {border-color:var(--org);background:var(--org-soft)}
+/* Selector de icono 3D de categoría (Admin → Platos → Categorías) */
+.krunch .cat-ico {width:46px;height:46px;border-radius:50%;object-fit:cover;flex:none}
+.krunch .icono-picker {margin-top:12px;background:#fffbf4;border:1.5px dashed #f0c9a0;border-radius:16px;padding:14px}
+.krunch .icono-picker p {font-size:13px;color:var(--mut,#7a5b47);margin-bottom:10px}
+.krunch .icono-grid {display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:8px}
+.krunch .icono-grid button {aspect-ratio:1;border-radius:14px;border:1.5px solid #f3dfc8;background:#fff;display:grid;place-items:center;cursor:pointer;padding:6px}
+.krunch .icono-grid button img {width:100%;height:100%;border-radius:50%;object-fit:cover}
+.krunch .icono-grid button.on {background:linear-gradient(135deg,#f2541b,#ff8a3c);border-color:transparent}
+.krunch .icono-grid button.ninguno {color:#a07b5f;font-size:11.5px;font-weight:600}
