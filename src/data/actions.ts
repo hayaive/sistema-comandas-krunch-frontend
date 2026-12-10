@@ -133,6 +133,13 @@ export async function intercambiarCategorias(a: Categoria, b: Categoria): Promis
   await refrescar('catalogo')
 }
 
+/** Elimina una categoría vacía. Si tiene platos, la API responde 409
+    (platos.categoria_id es on delete restrict): hay que moverlos o borrarlos antes. */
+export async function borrarCategoria(id: string): Promise<void> {
+  await api.del(`/categorias/${id}`)
+  await refrescar('catalogo')
+}
+
 export async function guardarMetodo(id: string | null, datos: Partial<Omit<MetodoPago, 'id' | 'clave'>>): Promise<void> {
   if (id) await api.patch(`/metodos-pago/${id}`, datos)
   else await api.post('/metodos-pago', datos)
