@@ -232,3 +232,19 @@ export async function borrarRol(id: string): Promise<void> {
 export function tienePermiso(usuario: Usuario | null | undefined, permiso: Permiso): boolean {
   return !!usuario && usuario.activo && usuario.permisos.includes(permiso)
 }
+
+/** Reinicio de datos de prueba: borra platos, ventas y cierres en la API;
+    deja categorías, usuarios y configuración. Solo permiso «usuarios». */
+export async function reiniciarDatosPrueba(): Promise<{
+  platos: number
+  pedidos: number
+  pagos: number
+  jornadas: number
+}> {
+  const r = await api.post<{ platos: number; pedidos: number; pagos: number; jornadas: number }>(
+    '/sistema/reiniciar',
+    { confirmar: 'REINICIAR' },
+  )
+  await refrescar('catalogo', 'pedidos', 'pagos', 'cierres', 'cartelera')
+  return r
+}

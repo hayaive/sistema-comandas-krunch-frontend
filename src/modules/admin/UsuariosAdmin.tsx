@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useDb } from '../../data/store'
-import { borrarRol, guardarRol, guardarUsuario } from '../../data/actions'
+import { borrarRol, guardarRol, guardarUsuario, reiniciarDatosPrueba } from '../../data/actions'
 import type { Permiso, Rol, Usuario } from '../../data/types'
 import { fechaHora } from '../../lib/format'
 import { PERMISOS, etiquetaCorta } from '../../lib/perms'
@@ -32,6 +32,8 @@ export function UsuariosAdmin() {
   const [vista, setVista] = useState<'lista' | 'roles'>('lista')
   const [form, setForm] = useState<FormUsuario | null>(null)
   const [nuevoRol, setNuevoRol] = useState('')
+  const [reinicioAbierto, setReinicioAbierto] = useState(false)
+  const [textoReinicio, setTextoReinicio] = useState('')
   const [permsRol, setPermsRol] = useState<Permiso[]>([])
 
   const q = busca.trim().toLowerCase()
@@ -345,6 +347,57 @@ export function UsuariosAdmin() {
           </div>
         </div>
       )}
+
+      <div className="card" style={{ marginTop: 18, borderColor: '#eec5bd' }}>
+        <h3 style={{ marginTop: 0 }}>Reiniciar datos de prueba</h3>
+        <p style={{ margin: '6px 0 12px' }}>
+          Borra <strong>todos los platos, las ventas y los cierres</strong> para empezar de cero.
+          Se quedan las categorías (con su icono), los usuarios, los métodos de pago y la configuración.
+          No se puede deshacer.
+        </p>
+        {!reinicioAbierto ? (
+          <button type="button" className="uperm-btn peligro" onClick={() => setReinicioAbierto(true)}>
+            Reiniciar datos de prueba
+          </button>
+        ) : (
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+            <input
+              value={textoReinicio}
+              onChange={(e) => setTextoReinicio(e.target.value)}
+              placeholder="Escribe REINICIAR para confirmar"
+              style={{ flex: '1 1 240px' }}
+            />
+            <button
+              type="button"
+              className="uperm-btn peligro"
+              disabled={ocupado || textoReinicio !== 'REINICIAR'}
+              onClick={async () => {
+                const r = await run(
+                  reiniciarDatosPrueba,
+                  (x) => `Listo: ${x.platos} platos, ${x.pedidos} ventas y ${x.jornadas} cierres borrados`,
+                )
+                if (r) {
+                  setReinicioAbierto(false)
+                  setTextoReinicio('')
+                }
+              }}
+            >
+              Sí, borrar todo eso
+            </button>
+            <button
+              type="button"
+              className="uperm-btn"
+              disabled={ocupado}
+              onClick={() => {
+                setReinicioAbierto(false)
+                setTextoReinicio('')
+              }}
+            >
+              Cancelar
+            </button>
+          </div>
+        )}
+      </div>
     </>
   )
 }
