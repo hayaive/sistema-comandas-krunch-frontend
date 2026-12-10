@@ -175,3 +175,6 @@ body { margin: 0; background: #fff6e9; }
 .krunch .instalar-ios { color: var(--mut); font-size: .8rem; text-align: center; max-width: 280px; }
 .krunch .login-instalar { display: flex; margin-top: 14px; }
 @media (max-width: 640px) { .krunch header .instalar-txt { display: none; } }
+
+.krunch .uperm-btn.peligro { color: #c22f1d; border-color: #eec5bd; }
+.krunch .uperm-btn.peligro:hover:not(:disabled) { background: #fdf0ee; }

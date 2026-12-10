@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useDb } from '../../data/store'
 import { getSnapshot } from '../../data/repo'
-import { guardarCartelera, guardarCategoria, guardarPlato, intercambiarCategorias, tienePermiso } from '../../data/actions'
+import { borrarPlato, guardarCartelera, guardarCategoria, guardarPlato, intercambiarCategorias, tienePermiso } from '../../data/actions'
 import type { Plato, Usuario } from '../../data/types'
 import { useAccion, useToast } from '../../components/Toast'
 import { SubTabs } from '../../components/SubTabs'
@@ -179,6 +179,29 @@ export function Platos({ usuario }: { usuario: Usuario }) {
             </label>
             <button type="button" className="uperm-btn" onClick={() => abrirEditar(p)}>
               Editar
+            </button>
+            <button
+              type="button"
+              className="uperm-btn peligro"
+              disabled={ocupado}
+              onClick={() => {
+                if (
+                  window.confirm(
+                    `¿Eliminar «${p.nombre}» del menú?\nLos pedidos ya hechos conservan su nombre y precio en el historial.`,
+                  )
+                )
+                  void run(
+                    async () => {
+                      await borrarPlato(p.id)
+                      // Fuera también de la cartelera, para que no quede su id huérfano.
+                      if (conTv) await guardarCartelera(carteleraCon(p.id, false))
+                      if (editando?.id === p.id) setFormAbierto(false)
+                    },
+                    `«${p.nombre}» eliminado del menú`,
+                  )
+              }}
+            >
+              Eliminar
             </button>
             <label className="sw" title={p.disponible ? 'Disponible' : 'No disponible'}>
               <input
