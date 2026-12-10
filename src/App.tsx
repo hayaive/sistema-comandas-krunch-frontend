@@ -9,6 +9,7 @@ import { logout, mensajeError, onSesionExpirada, restaurar } from './lib/api'
 import { PrintProvider } from './components/print'
 import { ToastProvider, useToast } from './components/Toast'
 import { IconAdmin, IconCaja, IconMesero, IconSalir, IconTv } from './components/icons'
+import { InstalarApp } from './components/InstalarApp'
 import { Mesero } from './modules/mesero/Mesero'
 import { Caja } from './modules/caja/Caja'
 import { Admin, type AdminTab } from './modules/admin/Admin'
@@ -140,6 +141,7 @@ function Shell() {
           <span className="uava">{usuario.nombre.charAt(0)}</span>
           {usuario.nombre}
         </span>
+        <InstalarApp />
         <button className="salir-btn" onClick={salir} title="Salir">
           <IconSalir /> Salir
         </button>

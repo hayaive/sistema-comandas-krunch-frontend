@@ -1,6 +1,6 @@
 /* Krunch · Service worker mínimo (PWA instalable, decisión §15.6).
    Cachea el cascarón de la app para que abra rápido en los equipos del
-   puesto. Los datos viven en localStorage; este SW no los toca. */
+   puesto. Los datos viven en la API; este SW no los toca. */
 const CACHE = 'krunch-v1'
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['/','/index.html','/manifest.webmanifest','/logo-krunch.png'])).then(() => self.skipWaiting()))
