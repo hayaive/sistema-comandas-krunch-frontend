@@ -4,6 +4,7 @@ import { guardarCartelera } from '../../data/actions'
 import type { Cartelera, CarteleraPlantilla, CarteleraSeccion } from '../../data/types'
 import { useAccion, useToast } from '../../components/Toast'
 import { SubTabs } from '../../components/SubTabs'
+import { fotoSrc } from '../../lib/api'
 
 /* ADMIN · Pantalla TV (§6.9): EDITOR DE LA CARTELERA DIGITAL, en tres
    sub-pestañas — Contenido · Diseño · Vista previa — bajo una barra fija
@@ -240,7 +241,7 @@ export function PantallaTv() {
                 const ya = enCartelera.has(p.id)
                 return (
                   <div className="mrow" key={p.id}>
-                    <img className="th" src={p.fotoUrl} alt="" />
+                    <img className="th" src={fotoSrc(p.fotoUrl)} alt="" />
                     <div className="inf">
                       <b>{p.nombre}</b>
                       <span>{catNombre(p.categoriaId)}{p.disponible ? '' : ' · no disponible'}</span>

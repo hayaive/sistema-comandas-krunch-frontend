@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { CarteleraPlantilla } from '../../data/types'
 import { api } from '../../lib/api'
 import { fmtBsDe, fmtUsd } from '../../lib/format'
+import { fotoSrc } from '../../lib/api'
 
 /* TV · Cartelera digital (ruta /tv, sin login: es la pantalla del local).
    Se arma desde Admin → Pantalla TV: SECCIONES ordenadas de platos y una
@@ -162,7 +163,7 @@ export function Tv() {
           <div className="tv-grid">
             {actual.platos.map((p) => (
               <article className={`tv-dish ${p.disponible ? '' : 'agotado'}`} key={p.id}>
-                <img src={p.fotoUrl} alt={p.nombre} />
+                <img src={fotoSrc(p.fotoUrl)} alt={p.nombre} />
                 <span className="nm">{p.nombre}</span>
                 {cart.mostrarPrecios && (
                   <span className="pr">
@@ -180,7 +181,7 @@ export function Tv() {
           <div className="tv-foto">
             {actual.platos.map((p) => (
               <figure className="tv-foto-panel" key={p.id}>
-                <img src={p.fotoUrl} alt={p.nombre} />
+                <img src={fotoSrc(p.fotoUrl)} alt={p.nombre} />
                 <figcaption>{p.nombre}</figcaption>
               </figure>
             ))}
@@ -200,7 +201,7 @@ export function Tv() {
                 </div>
               )}
             </div>
-            <img src={actual.plato.fotoUrl} alt={actual.plato.nombre} />
+            <img src={fotoSrc(actual.plato.fotoUrl)} alt={actual.plato.nombre} />
           </div>
         )}
 
