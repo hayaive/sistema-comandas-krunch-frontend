@@ -1,3 +1,4 @@
+import { CampoPassword } from './CampoPassword'
 import { useState, type FormEvent } from 'react'
 import { useDb } from '../data/store'
 import type { Usuario } from '../data/types'
@@ -48,8 +49,7 @@ export function Login({ onLogin }: { onLogin: (u: Usuario) => void }) {
         </label>
         <label className="login-field">
           Contraseña
-          <input
-            type="password"
+          <CampoPassword
             autoComplete="current-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
