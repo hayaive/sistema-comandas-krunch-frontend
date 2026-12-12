@@ -4,6 +4,15 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) · Versiona
 Para publicar una versión: `npm version patch|minor|major --no-git-tag-version` y añade su entrada aquí.
 La versión de `package.json` se muestra en el footer y en la pantalla de acceso.
 
+## [2.11.0] - 2026-12-12
+### Cambiado
+- Nombre del cliente OBLIGATORIO en el Mesero (orden de Elis): sin nombre no se envía la comanda, y el nombre sale destacado en la comanda de cocina, en el papel impreso y al cobrar.
+- Al cobrar, los métodos de pago salen en lista desplegable con el monto de cada uno y un solo botón Cobrar (antes parrilla de botones); Pago mixto queda como opción secundaria.
+
+## [2.10.0] - 2026-12-12
+### Agregado
+- Métodos de pago editables y eliminables (pedido de Elis): el nombre se edita tocándolo en la lista y cada método tiene botón Eliminar; si ya tiene cobros, la API lo impide con el motivo y se desactiva con el interruptor.
+
 ## [2.9.0] - 2026-12-12
 ### Corregido
 - Versión móvil sólida (reporte de Elis con captura): sin zoom accidental — viewport fijo y campos a 16 px para que el teléfono no haga zoom al tocarlos —, sin rebote de scroll ni desbordes laterales; la fila de plato reacomoda precio/TV/acciones debajo del nombre, el buscador de platos ocupa su propia fila, cabecera y pestañas de Admin compactas y barra inferior con área segura.

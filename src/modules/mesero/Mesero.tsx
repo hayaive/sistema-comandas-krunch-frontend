@@ -169,7 +169,7 @@ export function Mesero({
       </h3>
       <input
         className="who"
-        placeholder="Nombre o N.º de pedido (ej.: Mesa 2 · Ana)"
+        placeholder="Nombre del cliente (obligatorio)"
         value={referencia}
         onChange={(e) => setReferencia(e.target.value)}
       />
@@ -225,9 +225,14 @@ export function Mesero({
           <span>{fmtBsDe(total, tasa)}</span>
         </div>
       </div>
+      {lineas.length > 0 && !referencia.trim() && (
+        <p className="cfg-note" style={{ textAlign: 'center', fontWeight: 700 }}>
+          Escribe el nombre del cliente para enviar la comanda.
+        </p>
+      )}
       <button
-        className={`send ${lineas.length ? 'ready' : ''}`}
-        disabled={!lineas.length || ocupado}
+        className={`send ${lineas.length && referencia.trim() ? 'ready' : ''}`}
+        disabled={!lineas.length || !referencia.trim() || ocupado}
         onClick={() => void enviar()}
       >
         {editando
