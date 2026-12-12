@@ -189,13 +189,13 @@ export function Platos({ usuario }: { usuario: Usuario }) {
             <label style={{ display: 'flex', alignItems: 'center', gap: 6, color: 'var(--mut)', fontSize: '.85rem', fontWeight: 700 }}>
               ${' '}
               <input
-                type="number"
-                step="0.25"
-                min="0"
+                type="text"
+                inputMode="decimal"
                 defaultValue={p.precioUsd.toFixed(2)}
                 key={`${p.id}-${p.precioUsd}`}
+                aria-label={`Precio de ${p.nombre} en dólares`}
                 onBlur={(e) => {
-                  const v = Math.round(parseFloat(e.target.value) * 100) / 100
+                  const v = Math.round(Number(e.target.value.trim().replace(',', '.')) * 100) / 100
                   if (v > 0 && v !== p.precioUsd) {
                     void run(() => guardarPlato(p.id, { precioUsd: v }), 'Precio actualizado en el punto de venta')
                   }
@@ -288,10 +288,9 @@ export function Platos({ usuario }: { usuario: Usuario }) {
               ))}
             </select>
             <input
-              type="number"
-              step="0.25"
-              min="0.25"
-              placeholder="Precio $"
+              type="text"
+              inputMode="decimal"
+              placeholder="Precio $ (ej.: 6.50)"
               value={precio}
               onChange={(e) => setPrecio(e.target.value)}
               required

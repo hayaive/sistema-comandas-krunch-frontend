@@ -149,7 +149,7 @@
 .krunch .mrow .inf {flex:1;min-width:0}
 .krunch .mrow .inf b {display:block;font-size:.94rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .krunch .mrow .inf span {color:var(--mut);font-size:.76rem}
-.krunch .mrow input[type=number] {width:82px;background:#fffaf2;border:1.5px solid var(--line);border-radius:10px;color:var(--ink);padding:7px 9px;font:700 .92rem system-ui}
+.krunch .mrow .inf + label input, .krunch .mrow input[type=number] {width:82px;background:#fffaf2;border:1.5px solid var(--line);border-radius:10px;color:var(--ink);padding:7px 9px;font:700 .92rem system-ui}
 .krunch .sw {position:relative;width:46px;height:26px;flex:none}
 .krunch .sw input {opacity:0;width:100%;height:100%;position:absolute;margin:0;cursor:pointer}
 .krunch .sw i {position:absolute;inset:0;background:#ecd9c0;border-radius:99px;transition:.15s;pointer-events:none}
@@ -284,7 +284,7 @@
 }
 @media (max-width:560px) {
 .krunch .mrow .inf b {white-space:normal}
-.krunch .mrow input[type=number] {width:70px}
+.krunch .mrow .inf + label input, .krunch .mrow input[type=number] {width:70px}
 }
 /* DOS navegaciones separadas: PC arriba (en el encabezado) · móvil abajo (barra propia) */
   @media (max-width:860px) { .krunch #nav{display:none} }

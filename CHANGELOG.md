@@ -7,6 +7,7 @@ La versión de `package.json` se muestra en el footer y en la pantalla de acceso
 ## [2.11.0] - 2026-12-12
 ### Cambiado
 - Nombre del cliente OBLIGATORIO en el Mesero (orden de Elis): sin nombre no se envía la comanda, y el nombre sale destacado en la comanda de cocina, en el papel impreso y al cobrar.
+- Precios con decimal en iPhone: los campos de dinero ya no son `type=number` (Safari con locale de coma rechazaba el punto: «agrega un valor válido»); ahora teclado decimal y se acepta coma o punto, en precio de plato, formulario y pago mixto.
 - Al cobrar, los métodos de pago salen en lista desplegable con el monto de cada uno y un solo botón Cobrar (antes parrilla de botones); Pago mixto queda como opción secundaria.
 
 ## [2.10.0] - 2026-12-12
