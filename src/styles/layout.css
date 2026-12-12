@@ -357,3 +357,15 @@ body { overscroll-behavior: none; }
   .krunch .newdish input, .krunch .newdish select { width: 100%; }
   .krunch .foto-picker { row-gap: 10px; }
 }
+
+@media (max-width: 860px) {
+  /* Revisión completa de vistas (Elis, 2026-12-12): nada se sale */
+  .krunch .box-scroll { overflow-x: auto; }
+  .krunch .hero .stats { flex-wrap: wrap; }
+  .krunch .mrow .uperm-btn, .krunch .mrow .cobrar { min-height: 40px; }
+  .krunch .cat-name { font-size: 16px; }
+  .krunch .pin-reset input { width: 100%; }
+  .krunch .rate-edit input { width: 130px; }
+  .krunch .kgrid { grid-template-columns: 1fr; }
+  .krunch .ticket .act { flex-wrap: wrap; }
+}
