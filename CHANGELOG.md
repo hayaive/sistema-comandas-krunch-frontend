@@ -4,6 +4,10 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) · Versiona
 Para publicar una versión: `npm version patch|minor|major --no-git-tag-version` y añade su entrada aquí.
 La versión de `package.json` se muestra en el footer y en la pantalla de acceso.
 
+## [2.13.0] - 2026-12-12
+### Agregado
+- Logo de Krunch en blanco y negro en la cabecera de los tickets impresos: comanda, ticket de cobro y cierre del día (pedido de Elis).
+
 ## [2.12.0] - 2026-12-12
 ### Agregado
 - Ojito para ver/ocultar la contraseña en el inicio de sesión y en el formulario de usuarios (pedido de Elis).
