@@ -323,3 +323,37 @@ body { overflow: hidden; }
     animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important;
   }
 }
+
+/* ---------- App sólida en móvil (corrección de Elis, 2026-12-12) ----------
+   Sin zoom accidental (viewport fijo + inputs a 16 px, que es lo que evita
+   el zoom automático al tocar un campo), sin rebote de scroll, sin
+   desbordes laterales y con las filas reacomodadas a una columna. */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body { overscroll-behavior: none; }
+.krunch { -webkit-tap-highlight-color: transparent; }
+.krunch button, .krunch a, .krunch label { touch-action: manipulation; }
+.krunch img { max-width: 100%; }
+.krunch .split > *, .krunch .cols2 > *, .krunch .cierre-grid > * { min-width: 0; }
+
+@media (max-width: 860px) {
+  .krunch main { overflow-x: hidden; }
+  /* 16 px en campos: el teléfono ya no hace zoom al enfocarlos */
+  .krunch input, .krunch select, .krunch textarea { font-size: 16px !important; }
+  .krunch .tabbar { padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
+  .krunch { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
+  /* Cabecera compacta: logo, tasa y Salir sin pelear por el ancho */
+  .krunch header.top { gap: 6px; padding: 6px 10px; }
+  .krunch .logo-card img { height: 30px; }
+  /* Pestañas de Admin más compactas */
+  .krunch .admnav button { padding: 7px 13px; font-size: .85rem; }
+  /* Buscador de platos: una fila para buscar, otra para filtrar y crear */
+  .krunch .subtabs-right input[type="search"] { flex: 1 1 100%; max-width: none; }
+  .krunch .subtabs-right select { flex: 1 1 auto; }
+  /* Fila de plato: foto y nombre arriba; precio, TV y acciones debajo */
+  .krunch .mrow { flex-wrap: wrap; row-gap: 8px; }
+  .krunch .mrow .inf { flex: 1 1 calc(100% - 70px); }
+  /* Formulario lateral a todo el ancho, campos sin salirse */
+  .krunch .side-form, .krunch .cardbox { max-width: 100%; }
+  .krunch .newdish input, .krunch .newdish select { width: 100%; }
+  .krunch .foto-picker { row-gap: 10px; }
+}
