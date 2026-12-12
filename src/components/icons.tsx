@@ -79,3 +79,18 @@ export const IconInstalar = ({ size = 19 }: { size?: number }) => (
     <path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
   </svg>
 )
+
+export const IconEye = ({ size = 20 }: { size?: number }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" {...base}>
+    <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" />
+    <circle cx="12" cy="12" r="3.2" />
+  </svg>
+)
+
+export const IconEyeOff = ({ size = 20 }: { size?: number }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" {...base}>
+    <path d="M4 4l16 16" />
+    <path d="M9.9 6.2A9.6 9.6 0 0 1 12 6c6 0 9.5 6 9.5 6a17.6 17.6 0 0 1-3.3 3.9M6.1 8.1A16.9 16.9 0 0 0 2.5 12S6 18 12 18c1 0 2-.2 2.9-.5" />
+    <path d="M9.6 9.8a3.2 3.2 0 0 0 4.6 4.4" />
+  </svg>
+)

@@ -378,3 +378,13 @@ body { overscroll-behavior: none; }
   background: #fffaf2; color: var(--ink); font: inherit; font-weight: 700;
 }
 .krunch .cobrar-form .send { min-height: 52px; }
+
+/* Ojito de contraseña */
+.krunch .campo-pass { position: relative; display: block; }
+.krunch .campo-pass input { width: 100%; padding-right: 46px; }
+.krunch .campo-pass .ojo {
+  position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+  width: 38px; height: 38px; display: grid; place-items: center;
+  border: 0; background: transparent; color: var(--mut); cursor: pointer; border-radius: 10px;
+}
+.krunch .campo-pass .ojo:hover { color: var(--org); background: #fff1e6; }

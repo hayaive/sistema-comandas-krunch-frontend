@@ -1,3 +1,4 @@
+import { CampoPassword } from '../../components/CampoPassword'
 import { useState } from 'react'
 import { useDb } from '../../data/store'
 import { borrarRol, guardarRol, guardarUsuario, reiniciarDatosPrueba } from '../../data/actions'
@@ -194,8 +195,7 @@ export function UsuariosAdmin() {
                       title="3 a 32 caracteres: letras minúsculas, números, punto, guion o guion bajo"
                       required
                     />
-                    <input
-                      type="password"
+                    <CampoPassword
                       placeholder={form.id ? 'Nueva contraseña (opcional)' : 'Contraseña (mín. 8 caracteres)'}
                       aria-label={form.id ? 'Nueva contraseña' : 'Contraseña'}
                       autoComplete="new-password"
