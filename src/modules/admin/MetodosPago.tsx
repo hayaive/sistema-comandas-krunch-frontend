@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useDb } from '../../data/store'
-import { guardarMetodo } from '../../data/actions'
+import { borrarMetodo, guardarMetodo } from '../../data/actions'
 import { useAccion } from '../../components/Toast'
 
 /* ADMIN · Métodos de pago (§15.5): pestaña PROPIA (corrección de Elis el 2026-12-09) —
@@ -20,9 +20,30 @@ export function MetodosPago() {
           {db.metodos.map((m) => (
             <div className="mrow" key={m.id}>
               <div className="inf">
-                <b>{m.nombre}</b>
+                <input
+                  className="cat-name"
+                  defaultValue={m.nombre}
+                  key={`${m.id}-${m.nombre}`}
+                  aria-label={`Nombre de ${m.nombre}`}
+                  onBlur={(e) => {
+                    const v = e.target.value.trim()
+                    if (v && v !== m.nombre)
+                      void run(() => guardarMetodo(m.id, { nombre: v }), 'Método renombrado')
+                  }}
+                />
                 <span>{m.moneda === 'bs' ? 'Se cobra en bolívares' : 'Se cobra en dólares'}</span>
               </div>
+              <button
+                type="button"
+                className="uperm-btn peligro"
+                disabled={ocupado}
+                onClick={() => {
+                  if (window.confirm(`¿Eliminar el método «${m.nombre}»?`))
+                    void run(() => borrarMetodo(m.id), `Método «${m.nombre}» eliminado`)
+                }}
+              >
+                Eliminar
+              </button>
               <label className="sw">
                 <input
                   type="checkbox"
@@ -63,7 +84,7 @@ export function MetodosPago() {
           </select>
           <button type="submit" disabled={ocupado}>Agregar</button>
         </form>
-        <p className="cfg-note">Catálogo configurable (§15.5): lo que esté activo es lo que Caja puede cobrar.</p>
+        <p className="cfg-note">Catálogo configurable (§15.5): lo que esté activo es lo que Caja puede cobrar. El nombre se edita tocándolo; un método que ya tiene cobros no se elimina, se desactiva.</p>
       </div>
     </div>
   )
