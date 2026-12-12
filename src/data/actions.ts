@@ -204,6 +204,13 @@ export async function borrarCategoria(id: string): Promise<void> {
   await refrescar('catalogo')
 }
 
+/** Elimina un método sin cobros. Si ya cobró, la API responde 409:
+    hay que desactivarlo para que deje de ofrecerse al cobrar. */
+export async function borrarMetodo(id: string): Promise<void> {
+  await api.del(`/metodos-pago/${id}`)
+  await refrescar('metodos')
+}
+
 export async function guardarMetodo(id: string | null, datos: Partial<Omit<MetodoPago, 'id' | 'clave'>>): Promise<void> {
   if (id) await api.patch(`/metodos-pago/${id}`, datos)
   else await api.post('/metodos-pago', datos)
