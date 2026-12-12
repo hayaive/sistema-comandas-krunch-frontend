@@ -1,5 +1,6 @@
 import type { Cierre, Pedido } from '../data/types'
 import { fmtBs, fmtUsd, hora } from '../lib/format'
+import { LOGO_TICKET } from '../data/logoTicket'
 
 /* Tickets (§8). Dos familias:
    - TicketCard: la tarjeta en pantalla del tablero de cocina (clases del
@@ -61,6 +62,15 @@ export function TicketCard({
 
 /* ---------------- Papel térmico ---------------- */
 
+function CabeceraPrint({ negocio, subtitulo }: { negocio: string; subtitulo: string }) {
+  return (
+    <div className="pt-head">
+      <img className="pt-logo" src={LOGO_TICKET} alt={negocio} />
+      <span>{subtitulo}</span>
+    </div>
+  )
+}
+
 function LineasPedido({ pedido }: { pedido: Pedido }) {
   return (
     <>
@@ -83,10 +93,7 @@ function LineasPedido({ pedido }: { pedido: Pedido }) {
 export function ComandaPrint({ pedido, negocio }: { pedido: Pedido; negocio: string }) {
   return (
     <div>
-      <div className="pt-head">
-        <b>{negocio.toUpperCase()} · COMANDA</b>
-        <span>EN COCINA</span>
-      </div>
+      <CabeceraPrint negocio={negocio} subtitulo="COMANDA · EN COCINA" />
       {pedido.referencia && <div className="pt-total">CLIENTE: {pedido.referencia.toUpperCase()}</div>}
       <div className="pt-sep" />
       <LineasPedido pedido={pedido} />
@@ -119,10 +126,7 @@ export function CobroPrint({
 }) {
   return (
     <div>
-      <div className="pt-head">
-        <b>{negocio.toUpperCase()}</b>
-        <span>TICKET DE COBRO</span>
-      </div>
+      <CabeceraPrint negocio={negocio} subtitulo="TICKET DE COBRO" />
       {pedido.referencia && <div className="pt-total">CLIENTE: {pedido.referencia.toUpperCase()}</div>}
       <div className="pt-sep" />
       <LineasPedido pedido={pedido} />
@@ -158,10 +162,7 @@ export function CobroPrint({
 export function CierrePrint({ cierre, negocio }: { cierre: Cierre; negocio: string }) {
   return (
     <div>
-      <div className="pt-head">
-        <b>{negocio.toUpperCase()}</b>
-        <span>CIERRE DEL DÍA · {cierre.fecha}</span>
-      </div>
+      <CabeceraPrint negocio={negocio} subtitulo={`CIERRE DEL DÍA · ${cierre.fecha}`} />
       <div className="pt-sep" />
       <div className="pt-row pt-total">
         <span>TOTAL VENDIDO</span>

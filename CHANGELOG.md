@@ -7,6 +7,7 @@ La versión de `package.json` se muestra en el footer y en la pantalla de acceso
 ## [2.12.0] - 2026-12-12
 ### Agregado
 - Ojito para ver/ocultar la contraseña en el inicio de sesión y en el formulario de usuarios (pedido de Elis).
+- Logo de Krunch en blanco y negro en la cabecera de los tickets impresos: comanda, ticket de cobro y cierre del día (pedido de Elis).
 
 ## [2.11.0] - 2026-12-12
 ### Cambiado
