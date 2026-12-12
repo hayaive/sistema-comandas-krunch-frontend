@@ -21,6 +21,11 @@ export function TicketCard({
           {pedido.estado === 'cobrar' ? 'Listo' : 'En cocina'}
         </span>
       </div>
+      {pedido.referencia && (
+        <p style={{ margin: '0 0 8px', fontSize: '1.02rem', fontWeight: 800 }}>
+          Cliente: {pedido.referencia}
+        </p>
+      )}
       <ul>
         {pedido.items.map((i) => (
           <li key={i.id}>
@@ -82,6 +87,7 @@ export function ComandaPrint({ pedido, negocio }: { pedido: Pedido; negocio: str
         <b>{negocio.toUpperCase()} · COMANDA</b>
         <span>EN COCINA</span>
       </div>
+      {pedido.referencia && <div className="pt-total">CLIENTE: {pedido.referencia.toUpperCase()}</div>}
       <div className="pt-sep" />
       <LineasPedido pedido={pedido} />
       <div className="pt-sep" />
@@ -117,6 +123,7 @@ export function CobroPrint({
         <b>{negocio.toUpperCase()}</b>
         <span>TICKET DE COBRO</span>
       </div>
+      {pedido.referencia && <div className="pt-total">CLIENTE: {pedido.referencia.toUpperCase()}</div>}
       <div className="pt-sep" />
       <LineasPedido pedido={pedido} />
       <div className="pt-sep" />
