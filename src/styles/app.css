@@ -148,6 +148,7 @@ body { margin: 0; background: #fff6e9; }
 .print-ticket .pt-head { text-align: center; display: grid; gap: 1px; }
 .print-ticket .pt-head b { font-size: 14.5px; letter-spacing: .02em; }
 .print-ticket .pt-head span { font-size: 11px; letter-spacing: .14em; }
+.print-ticket .pt-logo { width: 150px; max-width: 70%; margin: 0 auto 2px; display: block; }
 .print-ticket .pt-sep { border-top: 1.5px dashed #000; margin: 7px 0; }
 .print-ticket .pt-row { display: flex; justify-content: space-between; gap: 10px; }
 .print-ticket .pt-total { font-weight: 800; font-size: 14px; }
