@@ -38,6 +38,7 @@ export function Caja({ usuario }: { usuario: Usuario }) {
   const [aAnular, setAAnular] = useState<Pedido | null>(null)
   const [cobradoOk, setCobradoOk] = useState<{ pedido: Pedido; metodo: string; montoBs: number | null; tasa: number } | null>(null)
   const [mixto, setMixto] = useState<{ metodoId: string; monto: string }[] | null>(null)
+  const [metodoSel, setMetodoSel] = useState('')
 
 
   // Editar = la misma pantalla del Mesero, precargada con la comanda.
@@ -208,16 +209,33 @@ export function Caja({ usuario }: { usuario: Usuario }) {
             <TicketCard pedido={aCobrar} />
             {!mixto ? (
               <>
-                <div className="paym">
-                  {db.metodos
-                    .filter((m) => m.activo)
-                    .map((m) => (
+                {(() => {
+                  const activos = db.metodos.filter((m) => m.activo)
+                  const elegido = activos.find((m) => m.id === metodoSel) ?? activos[0]
+                  return (
+                    <div className="cobrar-form">
+                      <label>
+                        Método de pago
+                        <select
+                          value={elegido?.id ?? ''}
+                          disabled={ocupado || !activos.length}
+                          onChange={(e) => setMetodoSel(e.target.value)}
+                        >
+                          {activos.map((m) => (
+                            <option key={m.id} value={m.id}>
+                              {m.nombre} · {m.moneda === 'bs' ? fmtBsDe(aCobrar.totalUsd, db.config.tasaBcv) : fmtUsd(aCobrar.totalUsd)}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
                       <button
-                        key={m.id}
-                        disabled={ocupado}
+                        type="button"
+                        className="send ready"
+                        disabled={ocupado || !elegido}
                         onClick={async () => {
+                          if (!elegido) return
                           const pedido = aCobrar
-                          const r = await run(() => cobrarPedido(pedido.id, m.id))
+                          const r = await run(() => cobrarPedido(pedido.id, elegido.id))
                           if (!r?.length) return
                           setCobradoOk({
                             pedido,
@@ -228,26 +246,26 @@ export function Caja({ usuario }: { usuario: Usuario }) {
                           setACobrar(null)
                         }}
                       >
-                        <span>{m.nombre}</span>
-                        <b>{m.moneda === 'bs' ? fmtBsDe(aCobrar.totalUsd, db.config.tasaBcv) : fmtUsd(aCobrar.totalUsd)}</b>
+                        {ocupado ? 'Cobrando…' : `Cobrar ${fmtUsd(aCobrar.totalUsd)}`}
                       </button>
-                    ))}
-                  <button
-                    disabled={ocupado}
-                    onClick={() => {
-                      const activos = db.metodos.filter((m) => m.activo)
-                      setMixto([
-                        { metodoId: activos[0]?.id ?? '', monto: '' },
-                        { metodoId: activos[1]?.id ?? activos[0]?.id ?? '', monto: '' },
-                      ])
-                    }}
-                  >
-                    <span>Pago mixto</span>
-                    <b>Parte y parte</b>
-                  </button>
-                </div>
+                      <button
+                        type="button"
+                        className="uperm-btn"
+                        disabled={ocupado}
+                        onClick={() =>
+                          setMixto([
+                            { metodoId: activos[0]?.id ?? '', monto: '' },
+                            { metodoId: activos[1]?.id ?? activos[0]?.id ?? '', monto: '' },
+                          ])
+                        }
+                      >
+                        Pago mixto (parte y parte)
+                      </button>
+                    </div>
+                  )
+                })()}
                 <p className="under">
-                  {ocupado ? 'Cobrando…' : `Elige el método de pago para cobrar ${fmtUsd(aCobrar.totalUsd)}`}
+                  {`Cliente: ${aCobrar.referencia || '—'} · Total ${fmtUsd(aCobrar.totalUsd)}`}
                 </p>
               </>
             ) : (
