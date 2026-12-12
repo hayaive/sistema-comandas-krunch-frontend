@@ -7,6 +7,7 @@ La versión de `package.json` se muestra en el footer y en la pantalla de acceso
 ## [2.13.0] - 2026-12-12
 ### Agregado
 - Logo de Krunch en blanco y negro en la cabecera de los tickets impresos: comanda, ticket de cobro y cierre del día (pedido de Elis).
+- Aviso «Hay una nueva versión» con botón Actualizar cuando se publica un cambio: revisa cada minuto y al volver a la app, sin que el cliente recargue a ciegas (pedido de Elis, como en Delicias Karelys).
 
 ## [2.12.0] - 2026-12-12
 ### Agregado
