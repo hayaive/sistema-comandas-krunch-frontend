@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useDb } from '../../data/store'
 import { editarPedido, enviarPedido, type EditLinea } from '../../data/actions'
 import type { Pedido, Plato, Usuario } from '../../data/types'
-import { fmtBsDe, fmtUsd } from '../../lib/format'
+import { equivalentes, fmtBs, fmtEquivalente, fmtPrecio, fmtUsd } from '../../lib/format'
 import { useAccion } from '../../components/Toast'
 import { IconArrow, IconFlame, IconPlus, IconSearch } from '../../components/icons'
 import { iconoCategoria } from '../../data/iconos3d'
@@ -103,13 +103,22 @@ export function Mesero({
   const datos = (l: Linea) => {
     const previo = editando?.items.find((i) => i.id === l.itemId)
     const plato = db.platos.find((x) => x.id === l.platoId)
+    const moneda = previo?.moneda ?? plato?.moneda ?? 'usd'
+    const precio = previo?.precio ?? plato?.precio ?? plato?.precioUsd ?? 0
+    const eq = previo
+      ? { precioUsd: previo.precioUsd, precioBs: previo.precioBs ?? equivalentes(precio, moneda, tasa).precioBs }
+      : equivalentes(precio, moneda, tasa)
     return {
       nombre: previo?.nombrePlato ?? plato?.nombre ?? '—',
-      precio: previo?.precioUsd ?? plato?.precioUsd ?? 0,
+      moneda,
+      precio,
+      precioUsd: eq.precioUsd,
+      precioBs: eq.precioBs,
       foto: fotoSrc(plato?.fotoUrl ?? ''),
     }
   }
-  const total = lineas.reduce((s, l) => s + datos(l).precio * l.cantidad, 0)
+  const total = lineas.reduce((s, l) => s + datos(l).precioUsd * l.cantidad, 0)
+  const totalBs = lineas.reduce((s, l) => s + datos(l).precioBs * l.cantidad, 0)
   const totalAnimado = useCountUp(total)
   const numItems = lineas.reduce((s, l) => s + l.cantidad, 0)
 
@@ -182,14 +191,14 @@ export function Mesero({
               <img className="th" src={p.foto} alt="" />
               <div className="nm">
                 {p.nombre}
-                <small>{fmtUsd(p.precio)} c/u</small>
+                <small>{fmtPrecio(p.precio, p.moneda)} c/u · ≈ {fmtEquivalente(p.precio, p.moneda, tasa)}</small>
               </div>
               <span className="qty">
                 <button onClick={() => cambiarCantidad(l.key, -1)} aria-label="Quitar uno">−</button>
                 <b>{l.cantidad}</b>
                 <button onClick={() => cambiarCantidad(l.key, 1)} aria-label="Agregar uno">+</button>
               </span>
-              <span className="amt">{fmtUsd(p.precio * l.cantidad)}</span>
+              <span className="amt">{fmtPrecio(p.precio * l.cantidad, p.moneda)}</span>
               <input
                 className="nota-linea"
                 placeholder="Nota (ej.: sin cebolla)"
@@ -222,7 +231,7 @@ export function Mesero({
         </div>
         <div className="row">
           <span>En bolívares (BCV)</span>
-          <span>{fmtBsDe(total, tasa)}</span>
+          <span>{fmtBs(totalBs)}</span>
         </div>
       </div>
       {lineas.length > 0 && !referencia.trim() && (
@@ -331,8 +340,8 @@ export function Mesero({
                 <span className="nm">{p.nombre}</span>
                 <span className="cat-l">{categorias.find((c) => c.id === p.categoriaId)?.nombre}</span>
                 <span className="pr">
-                  <b>{fmtUsd(p.precioUsd)}</b>
-                  <span>{fmtBsDe(p.precioUsd, tasa)}</span>
+                  <b>{fmtPrecio(p.precio ?? p.precioUsd, p.moneda ?? 'usd')}</b>
+                  <span>≈ {fmtEquivalente(p.precio ?? p.precioUsd, p.moneda ?? 'usd', tasa)}</span>
                 </span>
               </button>
             ))}

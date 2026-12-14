@@ -4,6 +4,10 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) · Versiona
 Para publicar una versión: `npm version patch|minor|major --no-git-tag-version` y añade su entrada aquí.
 La versión de `package.json` se muestra en el footer y en la pantalla de acceso.
 
+## [2.19.0] - 2026-12-14
+### Añadido
+- Moneda por plato (pedido de Elis): en la ficha y en el precio rápido de la lista se elige si el precio se fija en $ o en Bs, con el equivalente del día al lado. Mesero, Caja, TV, tickets e histórico muestran el precio en su moneda primero y el equivalente después; cada venta guarda total en Bs, total en $ y la tasa de ese día.
+
 ## [2.18.1] - 2026-12-14
 ### Corregido
 - Precios y montos aceptan cualquier decimal (ej.: 6.1): los campos ya no son type=number con paso 0.25, que el navegador rechazaba; texto decimal con coma o punto, como la tasa (reporte de Elis).

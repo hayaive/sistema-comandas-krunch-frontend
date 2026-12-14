@@ -3,7 +3,7 @@ import { api, mensajeError } from '../../lib/api'
 import { useDb } from '../../data/store'
 import { tienePermiso } from '../../data/actions'
 import type { Pedido, Usuario } from '../../data/types'
-import { fechaHora, fmtBs, fmtUsd } from '../../lib/format'
+import { fechaHora, fmtBs, fmtPrecio, fmtUsd } from '../../lib/format'
 import { AnularModal } from '../../components/AnularModal'
 import { SubTabs } from '../../components/SubTabs'
 
@@ -19,13 +19,15 @@ interface VentaHistorial {
   estado: string
   referencia: string
   totalUsd: number
+  totalBs?: number | null
+  tasaBcv?: number | null
   creadoEl: string
   cobradoEl: string | null
   anuladoEl: string | null
   motivoAnulacion: string | null
   tomadoPor: { nombre: string }
   anuladoPor: { nombre: string } | null
-  items: { nombrePlato: string; precioUsd: number; cantidad: number }[]
+  items: { nombrePlato: string; moneda?: 'usd' | 'bs'; precio?: number; precioUsd: number; precioBs?: number | null; cantidad: number }[]
   pagos: { numero: number; metodo: string; montoUsd: number; montoBs: number | null; tasaBcv: number | null; cobradoPor: string; creadoEl: string }[]
 }
 
@@ -224,7 +226,12 @@ export function Resumen({ usuario }: { usuario: Usuario }) {
                               <span className="chip">{v.estado === 'cocina' ? 'En cocina' : v.estado === 'cobrar' ? 'Por cobrar' : 'Pagado'}</span>
                             )}
                           </td>
-                          <td className="r"><b>{fmtUsd(v.totalUsd)}</b></td>
+                          <td className="r">
+                            <b>{fmtUsd(v.totalUsd)}</b>
+                            {v.totalBs !== null && v.totalBs !== undefined && (
+                              <><br /><small>{fmtBs(v.totalBs)}{v.tasaBcv ? ` · tasa ${v.tasaBcv}` : ''}</small></>
+                            )}
+                          </td>
                           <td className="r">{abierta === v.id ? '▾' : '▸'}</td>
                         </tr>
                         {abierta === v.id && (
@@ -235,7 +242,11 @@ export function Resumen({ usuario }: { usuario: Usuario }) {
                               {v.anuladoEl && <> · <b>Anulado:</b> {fechaHora(v.anuladoEl)}</>}
                               <br />
                               {v.items.map((it, k) => (
-                                <span key={k}>{it.cantidad}× {it.nombrePlato} — {fmtUsd(it.precioUsd)} c/u<br /></span>
+                                <span key={k}>
+                                  {it.cantidad}× {it.nombrePlato} — {fmtPrecio(it.precio ?? it.precioUsd, it.moneda ?? 'usd')} c/u
+                                  {' '}(≈ {it.moneda === 'bs' ? fmtUsd(it.precioUsd) : it.precioBs !== null && it.precioBs !== undefined ? fmtBs(it.precioBs) : '—'})
+                                  <br />
+                                </span>
                               ))}
                               {v.pagos.map((pg) => (
                                 <span key={pg.numero}>

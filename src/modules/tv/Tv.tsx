@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { CarteleraPlantilla } from '../../data/types'
 import { api } from '../../lib/api'
-import { fmtBsDe, fmtUsd } from '../../lib/format'
+import { fmtEquivalente, fmtPrecio } from '../../lib/format'
 import { fotoSrc } from '../../lib/api'
 
 /* TV · Cartelera digital (ruta /tv, sin login: es la pantalla del local).
@@ -16,6 +16,8 @@ import { fotoSrc } from '../../lib/api'
 interface Plato {
   id: string
   nombre: string
+  precio?: number
+  moneda?: 'usd' | 'bs'
   precioUsd: number
   fotoUrl: string
   disponible: boolean
@@ -48,7 +50,7 @@ type Slide =
   | { tipo: 'pedidos' }
   | { tipo: 'vacia' }
 
-const TEXTO_PRECIOS = 'Precios en $ · el equivalente en Bs va con la tasa del día'
+const TEXTO_PRECIOS = 'Precios en $ y Bs · el equivalente va con la tasa del día'
 
 export function Tv() {
   const [tv, setTv] = useState<VistaTv | null>(null)
@@ -167,8 +169,8 @@ export function Tv() {
                 <span className="nm">{p.nombre}</span>
                 {cart.mostrarPrecios && (
                   <span className="pr">
-                    <b>{fmtUsd(p.precioUsd)}</b>
-                    <span>{fmtBsDe(p.precioUsd, tasa)}</span>
+                    <b>{fmtPrecio(p.precio ?? p.precioUsd, p.moneda ?? 'usd')}</b>
+                    <span>≈ {fmtEquivalente(p.precio ?? p.precioUsd, p.moneda ?? 'usd', tasa)}</span>
                   </span>
                 )}
                 {!p.disponible && <span className="st-agotado">Agotado</span>}
@@ -196,8 +198,8 @@ export function Tv() {
               <p>El favorito de la casa, recién salido de cocina.</p>
               {cart.mostrarPrecios && (
                 <div className="precio">
-                  <b>{fmtUsd(actual.plato.precioUsd)}</b>
-                  <span>{fmtBsDe(actual.plato.precioUsd, tasa)}</span>
+                  <b>{fmtPrecio(actual.plato.precio ?? actual.plato.precioUsd, actual.plato.moneda ?? 'usd')}</b>
+                  <span>≈ {fmtEquivalente(actual.plato.precio ?? actual.plato.precioUsd, actual.plato.moneda ?? 'usd', tasa)}</span>
                 </div>
               )}
             </div>
@@ -214,8 +216,8 @@ export function Tv() {
                 {p.disponible ? (
                   cart.mostrarPrecios && (
                     <span className="pr">
-                      <b>{fmtUsd(p.precioUsd)}</b>
-                      <span>{fmtBsDe(p.precioUsd, tasa)}</span>
+                      <b>{fmtPrecio(p.precio ?? p.precioUsd, p.moneda ?? 'usd')}</b>
+                      <span>≈ {fmtEquivalente(p.precio ?? p.precioUsd, p.moneda ?? 'usd', tasa)}</span>
                     </span>
                   )
                 ) : (

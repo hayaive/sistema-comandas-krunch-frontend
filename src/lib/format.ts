@@ -26,3 +26,23 @@ export const ahoraIso = (): string => new Date().toISOString()
 
 export const uid = (): string =>
   Math.random().toString(36).slice(2, 9) + Date.now().toString(36)
+
+/** Moneda en que se fija el precio de un plato (Elis 2026-12-14). */
+export type MonedaPrecio = 'usd' | 'bs'
+
+/** Equivalente en $ de un monto en Bs: Bs 1.000 a tasa 939 = $1.06. */
+export const aUsd = (bs: number, tasa: number): number =>
+  tasa > 0 ? Math.round((bs / tasa) * 100) / 100 : 0
+
+/** Precio en su moneda primero y equivalente después, con la tasa dada. */
+export const fmtPrecio = (precio: number, moneda: MonedaPrecio): string =>
+  moneda === 'bs' ? fmtBs(precio) : fmtUsd(precio)
+
+export const fmtEquivalente = (precio: number, moneda: MonedaPrecio, tasa: number): string =>
+  moneda === 'bs' ? fmtUsd(aUsd(precio, tasa)) : fmtBsDe(precio, tasa)
+
+/** Equivalentes en $ y Bs de un precio según su moneda y la tasa vigente. */
+export const equivalentes = (precio: number, moneda: MonedaPrecio, tasa: number) =>
+  moneda === 'bs'
+    ? { precioUsd: aUsd(precio, tasa), precioBs: precio }
+    : { precioUsd: precio, precioBs: aBs(precio, tasa) }

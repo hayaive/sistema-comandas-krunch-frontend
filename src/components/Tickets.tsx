@@ -1,5 +1,5 @@
 import type { Cierre, Pedido } from '../data/types'
-import { fmtBs, fmtUsd, hora } from '../lib/format'
+import { fmtBs, fmtPrecio, fmtUsd, hora } from '../lib/format'
 import { LOGO_TICKET } from '../data/logoTicket'
 
 /* Tickets (§8). Dos familias:
@@ -34,7 +34,7 @@ export function TicketCard({
               {i.cantidad} × {i.nombrePlato}
               {i.nota ? <small style={{ display: 'block', opacity: 0.75 }}>↳ {i.nota}</small> : null}
             </span>
-            <span>{fmtUsd(i.precioUsd * i.cantidad)}</span>
+            <span>{fmtPrecio((i.precio ?? i.precioUsd) * i.cantidad, i.moneda ?? 'usd')}</span>
           </li>
         ))}
       </ul>
@@ -45,6 +45,12 @@ export function TicketCard({
         <span>TOTAL</span>
         <span>{fmtUsd(pedido.totalUsd)}</span>
       </div>
+      {pedido.totalBs !== null && pedido.totalBs !== undefined && (
+        <div className="tt">
+          <span>EN BOLÍVARES{pedido.tasaBcv ? ` (tasa ${pedido.tasaBcv})` : ''}</span>
+          <span>{fmtBs(pedido.totalBs)}</span>
+        </div>
+      )}
       <div className="tm">
         <span>
           Pedido #{pedido.numeroDia} · {pedido.tomadoPorNombre}
@@ -80,7 +86,7 @@ function LineasPedido({ pedido }: { pedido: Pedido }) {
             <span>
               {i.cantidad} x {i.nombrePlato}
             </span>
-            <span>{fmtUsd(i.precioUsd * i.cantidad)}</span>
+            <span>{fmtPrecio((i.precio ?? i.precioUsd) * i.cantidad, i.moneda ?? 'usd')}</span>
           </div>
           {i.nota && <div className="pt-nota">↳ {i.nota}</div>}
         </div>
@@ -102,6 +108,12 @@ export function ComandaPrint({ pedido, negocio }: { pedido: Pedido; negocio: str
         <span>TOTAL</span>
         <span>{fmtUsd(pedido.totalUsd)}</span>
       </div>
+      {pedido.totalBs !== null && pedido.totalBs !== undefined && (
+        <div className="pt-row">
+          <span>En bolívares{pedido.tasaBcv ? ` (tasa ${pedido.tasaBcv})` : ''}</span>
+          <span>{fmtBs(pedido.totalBs)}</span>
+        </div>
+      )}
       <div className="pt-foot">
         Pedido #{pedido.numeroDia} · {pedido.tomadoPorNombre} · {hora(pedido.creadoEl)}
         {pedido.editadoEl ? ` · EDITADO ${hora(pedido.editadoEl)}` : ''}
