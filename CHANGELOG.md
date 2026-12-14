@@ -4,6 +4,10 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) · Versiona
 Para publicar una versión: `npm version patch|minor|major --no-git-tag-version` y añade su entrada aquí.
 La versión de `package.json` se muestra en el footer y en la pantalla de acceso.
 
+## [2.16.2] - 2026-12-14
+### Corregido
+- El favicon con la K no se veía: el archivo estaba en producción pero el enlace en index.html apuntaba al icono viejo. Ahora apunta a /favicon.svg (reporte de Elis).
+
 ## [2.16.1] - 2026-12-14
 ### Corregido
 - «Lista para cobrar», cobrar y anular ya no se quedan pegados esperando la red: la pantalla responde al instante y la confirmación va detrás (reporte de Elis).
