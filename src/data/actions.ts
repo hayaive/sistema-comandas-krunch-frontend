@@ -278,6 +278,11 @@ export async function guardarUsuario(
   await refrescar('usuarios')
 }
 
+export async function borrarUsuario(id: string): Promise<void> {
+  await api.del(`/usuarios/${id}`)
+  await refrescar('usuarios')
+}
+
 export async function guardarRol(id: string | null, datos: Partial<Pick<Rol, 'nombre' | 'permisos'>>): Promise<void> {
   if (id) await api.patch(`/roles/${id}`, datos)
   else await api.post('/roles', datos)
