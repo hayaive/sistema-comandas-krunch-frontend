@@ -57,15 +57,33 @@ async function pedir(path: string, init: RequestInit, token?: string) {
   return body as { data: unknown; metadata: Pagina | null }
 }
 
+/* Sesión persistente (Elis 2026-12-14: «con cada actualización me saca
+   de la sesión»): los tokens viven en localStorage, que sobrevive a la
+   actualización, el cierre y la reapertura de la PWA. Antes estaban en
+   sessionStorage, que muere al cerrar/reabrir la app instalada. Solo se
+   sale con «Salir» o cuando el refresh token vence de verdad. */
 const leer = (): Tokens | null => {
   try {
-    return JSON.parse(sessionStorage.getItem(KEY) ?? 'null')
+    const guardado = localStorage.getItem(KEY)
+    if (guardado) return JSON.parse(guardado)
+    // Migración suave: sesión vieja en sessionStorage pasa a localStorage.
+    const viejo = sessionStorage.getItem(KEY)
+    if (viejo) {
+      localStorage.setItem(KEY, viejo)
+      sessionStorage.removeItem(KEY)
+      return JSON.parse(viejo)
+    }
+    return null
   } catch {
     return null
   }
 }
 const guardar = (t: Tokens) =>
-  sessionStorage.setItem(KEY, JSON.stringify({ accessToken: t.accessToken, refreshToken: t.refreshToken }))
+  localStorage.setItem(KEY, JSON.stringify({ accessToken: t.accessToken, refreshToken: t.refreshToken }))
+const borrar = () => {
+  localStorage.removeItem(KEY)
+  sessionStorage.removeItem(KEY)
+}
 
 let alExpirar: () => void = () => {}
 /** La app registra aquí qué hacer cuando la sesión ya no se puede renovar. */
@@ -86,7 +104,7 @@ function refrescar(): Promise<string | null> {
       guardar(data as Tokens)
       return (data as Tokens).accessToken
     } catch {
-      sessionStorage.removeItem(KEY)
+      borrar()
       return null
     }
   })().finally(() => {
@@ -164,6 +182,6 @@ export async function restaurar(): Promise<Usuario | null> {
 
 export async function logout(): Promise<void> {
   const t = leer()
-  sessionStorage.removeItem(KEY)
+  borrar()
   if (t) await pedir('/auth/logout', { method: 'POST' }, t.accessToken).catch(() => {})
 }
