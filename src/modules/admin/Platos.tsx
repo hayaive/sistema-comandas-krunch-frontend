@@ -312,13 +312,12 @@ export function Platos({ usuario }: { usuario: Usuario }) {
                 </option>
               ))}
             </select>
-            <div style={{ display: 'flex', gap: 8 }}>
+            <div className="precio-fila">
               <select
                 value={moneda}
                 onChange={(e) => setMoneda(e.target.value as MonedaPrecio)}
                 aria-label="Moneda del precio"
                 title="Moneda en que se fija el precio de este plato"
-                style={{ flex: 'none' }}
               >
                 <option value="usd">$ Dólares</option>
                 <option value="bs">Bs Bolívares</option>
@@ -331,7 +330,6 @@ export function Platos({ usuario }: { usuario: Usuario }) {
                 value={precio}
                 onChange={(e) => setPrecio(e.target.value)}
                 required
-                style={{ flex: 1 }}
               />
             </div>
             <p className="cfg-note" style={{ margin: 0 }}>

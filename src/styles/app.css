@@ -189,5 +189,44 @@ body { margin: 0; background: #fff6e9; }
 .krunch .mixto-ok { font-weight: 800; color: #1e7d46; }
 .krunch .mixto-falta { font-weight: 800; color: #c22f1d; }
 
-.krunch .actualizar-banner { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(150px + env(safe-area-inset-bottom, 0px)); z-index: 90; display: flex; align-items: center; gap: 12px; background: #241E17; color: #FFF6E9; padding: 8px 8px 8px 16px; border-radius: 999px; box-shadow: 0 10px 30px rgba(0,0,0,.35); font-weight: 700; font-size: 14px; width: max-content; max-width: calc(100vw - 24px); white-space: nowrap; }
-.krunch .actualizar-banner button { background: linear-gradient(135deg, #F2541B, #FF8A3C); color: #fff; border: 0; border-radius: 999px; padding: 9px 18px; font-weight: 800; cursor: pointer; }
+/* ---------- Diálogo «¡Actualización disponible!» ---------- */
+.krunch .actualizar-veil { z-index: 120; }
+.krunch .actualizar-dialogo {
+  width: min(400px, 100%); background: #fffdf8; border: 1.5px solid #f7e8d2;
+  border-radius: 26px; box-shadow: 0 24px 60px rgba(60,28,4,.35);
+  padding: 30px 26px 24px; text-align: center; color: var(--ink);
+  animation: actualizar-entra .35s cubic-bezier(.3,.7,.3,1) both;
+}
+.krunch .actualizar-logo {
+  width: 72px; height: 72px; border-radius: 20px; display: block; margin: 0 auto;
+  box-shadow: 0 10px 24px rgba(242,84,27,.35);
+}
+.krunch .actualizar-dialogo h3 { margin: 16px 0 8px; font-size: 1.35rem; letter-spacing: -.02em; }
+.krunch .actualizar-dialogo p {
+  margin: 0 auto; max-width: 320px; color: #7c5a3d;
+  font-weight: 600; font-size: .95rem; line-height: 1.5;
+}
+.krunch .actualizar-acciones { display: flex; gap: 10px; margin-top: 22px; }
+.krunch .actualizar-acciones button {
+  flex: 1; min-height: 52px; border-radius: 16px; font: inherit;
+  font-size: 1rem; font-weight: 800; cursor: pointer; transition: .15s;
+}
+.krunch .actualizar-luego {
+  border: 1.5px solid var(--line); background: #fffaf2; color: #7c5a3d;
+}
+.krunch .actualizar-luego:hover { border-color: var(--org); color: var(--org); }
+.krunch .actualizar-ahora {
+  border: 0; background: linear-gradient(135deg, #F2541B, #FF8A3C); color: #fff;
+  box-shadow: 0 10px 24px rgba(242,84,27,.35);
+}
+.krunch .actualizar-ahora:hover { filter: brightness(1.05); }
+.krunch .actualizar-acciones button:active { transform: scale(.97); }
+
+@keyframes actualizar-entra { from { opacity: 0; transform: translateY(14px) scale(.97); } to { opacity: 1; transform: none; } }
+
+/* Ficha de plato: moneda compacta + precio visible y editable.
+   En móvil la regla general pone input/select a width:100% y el select
+   de moneda aplastaba el campo de precio fuera de la tarjeta. */
+.krunch .precio-fila { display: flex; gap: 8px; }
+.krunch .precio-fila select { flex: 0 1 auto; width: auto; max-width: 46%; }
+.krunch .precio-fila input { flex: 1 1 auto; width: auto; min-width: 0; }
