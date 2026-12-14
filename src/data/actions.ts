@@ -58,14 +58,28 @@ export async function editarPedido(
 }
 
 export async function marcarListo(pedidoId: string): Promise<void> {
-  await api.post(`/cocina/pedidos/${pedidoId}/listo`)
-  await refrescar('pedidos')
+  // Optimista: la pantalla responde al instante; la API confirma detrás
+  // (Elis 2026-12-14: se quedaba «pegado» esperando la red).
+  aplicar((db) => ({
+    pedidos: db.pedidos.map((p) => (p.id === pedidoId ? { ...p, estado: 'cobrar' as const } : p)),
+  }))
+  try {
+    await api.post(`/cocina/pedidos/${pedidoId}/listo`)
+  } catch (e) {
+    void refrescar('pedidos').catch(() => {})
+    throw e
+  }
+  void refrescar('pedidos').catch(() => {})
 }
 
 /** Cobro simple: un método por el total. La API congela SU tasa (§7.2). */
 export async function cobrarPedido(pedidoId: string, metodoId: string): Promise<Pago[]> {
   const pagos = (await api.post<PagoApi[]>(`/pedidos/${pedidoId}/cobro`, { metodoId })).map(aPago)
-  await refrescar('pedidos', 'pagos')
+  aplicar((db) => ({
+    pedidos: db.pedidos.map((p) => (p.id === pedidoId ? { ...p, estado: 'pagado' as const } : p)),
+    pagos: [...db.pagos, ...pagos],
+  }))
+  void refrescar('pedidos', 'pagos').catch(() => {})
   return pagos
 }
 
@@ -75,14 +89,28 @@ export async function cobrarMixto(
   partes: { metodoId: string; montoUsd: number }[],
 ): Promise<Pago[]> {
   const pagos = (await api.post<PagoApi[]>(`/pedidos/${pedidoId}/cobro`, { pagos: partes })).map(aPago)
-  await refrescar('pedidos', 'pagos')
+  aplicar((db) => ({
+    pedidos: db.pedidos.map((p) => (p.id === pedidoId ? { ...p, estado: 'pagado' as const } : p)),
+    pagos: [...db.pagos, ...pagos],
+  }))
+  void refrescar('pedidos', 'pagos').catch(() => {})
   return pagos
 }
 
 /** Anulación con motivo, registrada (§15.2). El pedido anulado NO suma en el cierre. */
 export async function anularPedido(pedidoId: string, motivo: string): Promise<void> {
-  await api.post(`/pedidos/${pedidoId}/anular`, { motivo: motivo.trim() })
-  await refrescar('pedidos', 'pagos')
+  aplicar((db) => ({
+    pedidos: db.pedidos.map((p) =>
+      p.id === pedidoId ? { ...p, estado: 'anulado' as const, motivoAnulacion: motivo.trim() } : p,
+    ),
+  }))
+  try {
+    await api.post(`/pedidos/${pedidoId}/anular`, { motivo: motivo.trim() })
+  } catch (e) {
+    void refrescar('pedidos', 'pagos').catch(() => {})
+    throw e
+  }
+  void refrescar('pedidos', 'pagos').catch(() => {})
 }
 
 /** Cierra la jornada abierta y abre la siguiente (409 si quedan pedidos en cocina o por cobrar). */
