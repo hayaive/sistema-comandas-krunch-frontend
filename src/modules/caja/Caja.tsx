@@ -383,9 +383,9 @@ function PagoMixto({
             ))}
           </select>
           <input
-            type="number"
-            step="0.25"
-            min="0"
+            type="text"
+            inputMode="decimal"
+            pattern="[0-9]*[.,]?[0-9]*"
             placeholder="Monto $"
             value={p.monto}
             onChange={(e) =>
