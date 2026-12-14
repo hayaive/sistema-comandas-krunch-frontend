@@ -4,6 +4,10 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) · Versiona
 Para publicar una versión: `npm version patch|minor|major --no-git-tag-version` y añade su entrada aquí.
 La versión de `package.json` se muestra en el footer y en la pantalla de acceso.
 
+## [2.14.2] - 2026-12-14
+### Corregido
+- El aviso «Hay una nueva versión» nunca llegó a producción (quedó en una rama ya mergeada): ahora sí va montado, revisa al abrir y cada 30 s saltando la caché del service worker (reporte de Elis).
+
 ## [2.14.1] - 2026-12-14
 ### Corregido
 - El Historial de cierres se montaba sobre las tarjetas de desglose y cierre: la vista Cierre del día ahora scrollea completa (captura de Elis).
