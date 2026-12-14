@@ -10,6 +10,7 @@ import { PrintProvider } from './components/print'
 import { ToastProvider, useToast } from './components/Toast'
 import { IconAdmin, IconCaja, IconMesero, IconSalir } from './components/icons'
 import { InstalarApp } from './components/InstalarApp'
+import { ActualizarApp } from './components/ActualizarApp'
 import { Mesero } from './modules/mesero/Mesero'
 import { Caja } from './modules/caja/Caja'
 import { Admin } from './modules/admin/Admin'
@@ -135,6 +136,7 @@ function Shell() {
           <IconSalir /> Salir
         </button>
       </header>
+      <ActualizarApp />
 
       <main>
         {!db.listo && (
