@@ -5,6 +5,7 @@ import type { Cierre } from '../../data/types'
 import { fechaHora, fmtBsDe, fmtUsd, hora } from '../../lib/format'
 import { usePrint } from '../../components/print'
 import { CierrePrint } from '../../components/Tickets'
+import { SubTabs } from '../../components/SubTabs'
 import { confeti, useAccion } from '../../components/Toast'
 
 /* ADMIN · Cierre del día (§6.4): vive en Admin, no en Caja (corrección de
@@ -16,6 +17,7 @@ export function CierreDia() {
   const { ocupado, run } = useAccion()
   const [cierreObj, setCierreHecho] = useState<Cierre | null>(null)
   const [buscaCierre, setBuscaCierre] = useState('')
+  const [tab, setTab] = useState<'dia' | 'historial'>('dia')
   const cierresFiltrados = db.cierres.filter((c) => {
     const q = buscaCierre.trim().toLowerCase()
     const texto = `#${c.jornada} ${c.fecha} ${c.cerradoPor} ${c.desgloseMetodos.map((d) => d.metodo).join(' ')}`.toLowerCase()
@@ -43,6 +45,17 @@ export function CierreDia() {
     <>
   
     <div className="subview on cierre-view">
+      <SubTabs
+        label="Cierre del día"
+        tabs={[
+          { id: 'dia', nombre: 'Cierre del día' },
+          { id: 'historial', nombre: 'Historial de cierres', badge: db.cierres.length },
+        ]}
+        value={tab}
+        onChange={setTab}
+      />
+      {tab === 'dia' && (
+      <>
       <div className="kpis">
         <div className="kpi hl">
           <small>Total vendido</small>
@@ -108,7 +121,10 @@ export function CierreDia() {
         </p>
       </div>
       </div>
-      <div className="cardbox fill" style={{ marginTop: 16 }}>
+      </>
+      )}
+      {tab === 'historial' && (
+      <div className="cardbox fill">
         <h3>Historial de cierres</h3>
         <div className="adm-tools">
           <input type="search" placeholder="Buscar por n.º de jornada, fecha o quién cerró…" value={buscaCierre} onChange={(e) => setBuscaCierre(e.target.value)} />
@@ -150,6 +166,7 @@ export function CierreDia() {
         </div>
         <p className="cfg-note">Los días cerrados se consultan, no se editan.</p>
       </div>
+      )}
     </div>
   {cierreObj && (
     <div className="veil on" onClick={(e) => e.target === e.currentTarget && setCierreHecho(null)}>
