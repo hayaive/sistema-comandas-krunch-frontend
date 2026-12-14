@@ -4,6 +4,10 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) · Versiona
 Para publicar una versión: `npm version patch|minor|major --no-git-tag-version` y añade su entrada aquí.
 La versión de `package.json` se muestra en el footer y en la pantalla de acceso.
 
+## [2.19.2] - 2026-12-14
+### Cambiado
+- Aviso de actualización: fuera la píldora negra montada sobre la barra de comanda en móvil (se veía fea y poco amigable, reporte de Elis). Ahora es un diálogo centrado estilo Krunch —logo K, «¡Actualización disponible!»— con «Ahora no» (no vuelve a molestar en esa sesión; reaparece al reabrir si sigue desactualizada) y «Actualizar».
+
 ## [2.19.1] - 2026-12-14
 ### Corregido
 - Editar/Nuevo plato en móvil: la ficha se abría debajo de la lista, fuera de pantalla, y parecía que no pasaba nada (reporte de Elis). Ahora la ficha abre como modal superpuesto centrado, con scroll interno, cierre con × o tocando fuera, igual en móvil y PC.
