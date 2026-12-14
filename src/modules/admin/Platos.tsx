@@ -182,7 +182,7 @@ export function Platos({ usuario }: { usuario: Usuario }) {
       />
 
       {vista === 'menu' && (
-        <div className={`split panel ${formAbierto ? 'w-side' : 'one'}`}>
+        <div className="split panel one">
         <div className="list-scroll cols">
         {lista.map((p) => (
           <div className="mrow" key={p.id}>
@@ -294,7 +294,8 @@ export function Platos({ usuario }: { usuario: Usuario }) {
       </div>
 
         {formAbierto && (
-        <div className="cardbox fill side-form">
+        <div className="veil on" onClick={(e) => e.target === e.currentTarget && setFormAbierto(false)}>
+        <div className="cardbox fill side-form" role="dialog" aria-modal="true" style={{ width: 'min(520px,100%)', maxHeight: '92dvh', overflowY: 'auto' }}>
           <h3>
             {editando ? `Editar «${editando.nombre}»` : 'Nuevo plato'}
             <button type="button" className="uperm-btn x-close" onClick={() => setFormAbierto(false)} aria-label="Cerrar ficha">
@@ -303,7 +304,7 @@ export function Platos({ usuario }: { usuario: Usuario }) {
           </h3>
           <div className="box-scroll">
           <form className="newdish plato-form" onSubmit={guardar}>
-            <input placeholder="Nombre del plato" value={nombre} onChange={(e) => setNombre(e.target.value)} required />
+            <input autoFocus placeholder="Nombre del plato" value={nombre} onChange={(e) => setNombre(e.target.value)} required />
             <select value={categoriaId} onChange={(e) => setCategoriaId(e.target.value)}>
               {categorias.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -398,6 +399,7 @@ export function Platos({ usuario }: { usuario: Usuario }) {
             queda guardada en el servidor.
           </p>
           </div>
+        </div>
         </div>
       )}
         </div>

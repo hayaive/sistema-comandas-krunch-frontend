@@ -4,6 +4,10 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) · Versiona
 Para publicar una versión: `npm version patch|minor|major --no-git-tag-version` y añade su entrada aquí.
 La versión de `package.json` se muestra en el footer y en la pantalla de acceso.
 
+## [2.19.1] - 2026-12-14
+### Corregido
+- Editar/Nuevo plato en móvil: la ficha se abría debajo de la lista, fuera de pantalla, y parecía que no pasaba nada (reporte de Elis). Ahora la ficha abre como modal superpuesto centrado, con scroll interno, cierre con × o tocando fuera, igual en móvil y PC.
+
 ## [2.19.0] - 2026-12-14
 ### Añadido
 - Moneda por plato (pedido de Elis): en la ficha y en el precio rápido de la lista se elige si el precio se fija en $ o en Bs, con el equivalente del día al lado. Mesero, Caja, TV, tickets e histórico muestran el precio en su moneda primero y el equivalente después; cada venta guarda total en Bs, total en $ y la tasa de ese día.
