@@ -1,7 +1,7 @@
 import { CampoPassword } from '../../components/CampoPassword'
 import { useState } from 'react'
 import { useDb } from '../../data/store'
-import { borrarRol, guardarRol, guardarUsuario, reiniciarDatosPrueba } from '../../data/actions'
+import { borrarRol, borrarUsuario, guardarRol, guardarUsuario, reiniciarDatosPrueba } from '../../data/actions'
 import type { Permiso, Rol, Usuario } from '../../data/types'
 import { fechaHora } from '../../lib/format'
 import { PERMISOS, etiquetaCorta } from '../../lib/perms'
@@ -10,7 +10,7 @@ import { SubTabs } from '../../components/SubTabs'
 
 /* ADMIN · Usuarios y roles (§6.8), en sub-pestañas Usuarios · Roles y permisos.
    Cada usuario entra con su usuario y contraseña y tiene UN rol; los permisos
-   vienen del rol. Los usuarios se desactivan, no se borran. Las reglas las
+   vienen del rol. Los usuarios sin historial se pueden eliminar; con historial, se desactivan. Las reglas las
    aplica la API (el Admin conserva los 9 permisos, los roles de sistema no se
    renombran ni se borran, nunca queda el sistema sin un usuario activo con
    permiso de usuarios): si algo choca, el toast muestra su mensaje. */
@@ -36,6 +36,7 @@ export function UsuariosAdmin() {
   const [reinicioAbierto, setReinicioAbierto] = useState(false)
   const [textoReinicio, setTextoReinicio] = useState('')
   const [permsRol, setPermsRol] = useState<Permiso[]>([])
+  const [confirmarBorrar, setConfirmarBorrar] = useState<string | null>(null)
 
   const q = busca.trim().toLowerCase()
   const lista = db.usuarios.filter((u) => u.nombre.toLowerCase().includes(q) || u.username.includes(q))
@@ -120,7 +121,7 @@ export function UsuariosAdmin() {
           <div className="cardbox fill">
             <p className="cfg-note" style={{ marginTop: 0 }}>
               Cada quien entra con su usuario y su contraseña, y ve solo lo que su rol le deja. Todo queda firmado con
-              su nombre. Los usuarios se desactivan, no se borran: el historial conserva quién hizo cada cosa.
+              su nombre. Un usuario que ya firmó pedidos o cobros no se elimina (se desactiva): el historial conserva quién hizo cada cosa.
             </p>
             <div className="list-scroll">
               {lista.map((u) => (
@@ -143,6 +144,23 @@ export function UsuariosAdmin() {
                   <button type="button" className="uperm-btn" onClick={() => abrirEditar(u)}>
                     Editar
                   </button>
+                  {confirmarBorrar === u.id ? (
+                    <button
+                      type="button"
+                      className="uperm-btn peligro"
+                      disabled={ocupado}
+                      onClick={() => {
+                        setConfirmarBorrar(null)
+                        void run(() => borrarUsuario(u.id), `Usuario «${u.nombre}» eliminado`)
+                      }}
+                    >
+                      Confirmar eliminar
+                    </button>
+                  ) : (
+                    <button type="button" className="uperm-btn" onClick={() => setConfirmarBorrar(u.id)}>
+                      Eliminar
+                    </button>
+                  )}
                   <label className="sw" title={u.activo ? 'Activo' : 'Desactivado'}>
                     <input
                       type="checkbox"
