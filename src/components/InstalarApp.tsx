@@ -18,8 +18,20 @@ const yaInstalada = () =>
 
 const esIos = () => /iphone|ipad|ipod/i.test(navigator.userAgent)
 
+/* Captura temprana: beforeinstallprompt puede dispararse antes de que
+   React monte el botón; se guarda a nivel de módulo desde la carga. */
+let eventoGuardado: EventoInstalar | null = null
+const oyentes = new Set<(e: EventoInstalar) => void>()
+if (typeof window !== 'undefined') {
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault()
+    eventoGuardado = e as EventoInstalar
+    oyentes.forEach((fn) => fn(eventoGuardado!))
+  })
+}
+
 export function InstalarApp({ className = '' }: { className?: string }) {
-  const [evento, setEvento] = useState<EventoInstalar | null>(null)
+  const [evento, setEvento] = useState<EventoInstalar | null>(eventoGuardado)
   const [instalada, setInstalada] = useState(yaInstalada)
   const [verPasos, setVerPasos] = useState(false)
 
@@ -32,10 +44,15 @@ export function InstalarApp({ className = '' }: { className?: string }) {
       setInstalada(true)
       setEvento(null)
     }
-    window.addEventListener('beforeinstallprompt', alPoder)
+    oyentes.add(alPoder)
     window.addEventListener('appinstalled', alInstalar)
+    // Si la app ya está instalada en este equipo, el botón sobra.
+    const nav = navigator as { getInstalledRelatedApps?: () => Promise<unknown[]> }
+    nav.getInstalledRelatedApps?.().then((apps) => {
+      if (apps.length > 0) setInstalada(true)
+    }).catch(() => {})
     return () => {
-      window.removeEventListener('beforeinstallprompt', alPoder)
+      oyentes.delete(alPoder)
       window.removeEventListener('appinstalled', alInstalar)
     }
   }, [])
