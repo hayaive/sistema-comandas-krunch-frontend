@@ -4,6 +4,10 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) · Versiona
 Para publicar una versión: `npm version patch|minor|major --no-git-tag-version` y añade su entrada aquí.
 La versión de `package.json` se muestra en el footer y en la pantalla de acceso.
 
+## [2.17.0] - 2026-12-14
+### Cambiado
+- Cartelera TV plantilla Grid: fondo naranja degradado para que las cards blancas resalten (le gustó al cliente; irá en uno de los 2 TV del local, vía Elis).
+
 ## [2.16.6] - 2026-12-14
 ### Corregido
 - El service worker se registra como /sw.js?v=2 para saltar la caché HTTP de 4 h y que la limpieza interna llegue de inmediato a los equipos (reporte de Elis).
