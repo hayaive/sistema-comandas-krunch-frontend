@@ -264,6 +264,8 @@ body { overflow: hidden; }
   flex: 1; min-height: 0; align-items: stretch; grid-template-rows: minmax(0, 1fr);
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr);
 }
+.krunch .cierre-view { overflow-y: auto; padding-bottom: 16px; }
+.krunch .cierre-view .cierre-grid { flex: none; }
 .krunch .cierre-grid {
   flex: 1; min-height: 0; display: grid; gap: 16px; align-items: stretch;
   grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); grid-template-rows: fit-content(100%); align-content: start;

@@ -42,7 +42,7 @@ export function CierreDia() {
   return (
     <>
   
-    <div className="subview on">
+    <div className="subview on cierre-view">
       <div className="kpis">
         <div className="kpi hl">
           <small>Total vendido</small>

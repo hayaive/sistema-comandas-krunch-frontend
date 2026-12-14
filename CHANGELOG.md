@@ -4,13 +4,17 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) · Versiona
 Para publicar una versión: `npm version patch|minor|major --no-git-tag-version` y añade su entrada aquí.
 La versión de `package.json` se muestra en el footer y en la pantalla de acceso.
 
+## [2.14.1] - 2026-12-14
+### Corregido
+- El Historial de cierres se montaba sobre las tarjetas de desglose y cierre: la vista Cierre del día ahora scrollea completa (captura de Elis).
+
 ## [2.14.0] - 2026-12-14
 ### Agregado
 - Filtros de búsqueda en los históricos: cobros (texto + método), pedidos y anulaciones (texto + estado) e historial de cierres (texto) (pedido de Elis).
 - Todos los históricos muestran fecha completa con hora y número secuencial: cobro #, pedido #, jornada # y registro de tasa #.
 ### Cambiado
 - El Historial de cierres se mudó del Resumen al módulo Cierre del día.
-- Icono del navegador (favicon) con el icono corregido sobre crema.
+- Icono del navegador (favicon) dedicado: la K del logo sobre naranja, legible en la pestaña (elección de Elis).
 
 ## [2.13.0] - 2026-12-12
 ### Agregado
