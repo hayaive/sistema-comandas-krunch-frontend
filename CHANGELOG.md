@@ -7,6 +7,7 @@ La versión de `package.json` se muestra en el footer y en la pantalla de acceso
 ## [2.16.3] - 2026-12-14
 ### Corregido
 - El icono K no aparecía al reinstalar: las URL de los iconos llevan ?v=2 para saltar la caché de Chrome y el fondo de arranque queda naranja (reporte de Elis).
+- El botón «Instalar app» captura el instalador desde la carga de la página y se oculta si la app ya está instalada en el equipo (reporte de Elis).
 
 ## [2.16.2] - 2026-12-14
 ### Corregido
