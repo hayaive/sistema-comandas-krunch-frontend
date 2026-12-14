@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useState } from 'react'
+import { api, mensajeError } from '../../lib/api'
 import { useDb } from '../../data/store'
 import { tienePermiso } from '../../data/actions'
 import type { Pedido, Usuario } from '../../data/types'
@@ -6,19 +7,71 @@ import { fechaHora, fmtBs, fmtUsd } from '../../lib/format'
 import { AnularModal } from '../../components/AnularModal'
 import { SubTabs } from '../../components/SubTabs'
 
-/* ADMIN · Resumen (§6.6): SOLO cifras, en sub-pestañas — Ventas del día ·
-   Cobros · Pedidos y anulaciones, con filtros de búsqueda (Elis 2026-12-14).
-   El Historial de cierres vive en el módulo Cierre del día. */
+/* ADMIN · Resumen (§6.6): SOLO cifras, en dos sub-pestañas — Resumen del
+   día · Histórico de ventas con filtro por fechas y el detalle completo
+   de cada venta (Elis 2026-12-14: cobros y anulaciones separados no
+   tenían sentido). El Historial de cierres vive en Cierre del día. */
+
+interface VentaHistorial {
+  id: string
+  jornadaNumero: number
+  numeroDia: number
+  estado: string
+  referencia: string
+  totalUsd: number
+  creadoEl: string
+  cobradoEl: string | null
+  anuladoEl: string | null
+  motivoAnulacion: string | null
+  tomadoPor: { nombre: string }
+  anuladoPor: { nombre: string } | null
+  items: { nombrePlato: string; precioUsd: number; cantidad: number }[]
+  pagos: { numero: number; metodo: string; montoUsd: number; montoBs: number | null; tasaBcv: number | null; cobradoPor: string; creadoEl: string }[]
+}
+
+const diaCaracas = (offsetDias = 0) => {
+  const d = new Date(Date.now() + offsetDias * 86_400_000)
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Caracas' }).format(d)
+}
 export function Resumen({ usuario }: { usuario: Usuario }) {
   const db = useDb()
   const puedeCifras = tienePermiso(usuario, 'cifras')
 
   const [aAnular, setAAnular] = useState<Pedido | null>(null)
-  const [vista, setVista] = useState<'ventas' | 'cobros' | 'anulaciones'>('ventas')
-  const [buscaCobro, setBuscaCobro] = useState('')
-  const [metodoFiltro, setMetodoFiltro] = useState('')
-  const [buscaPedido, setBuscaPedido] = useState('')
+  const [vista, setVista] = useState<'resumen' | 'historico'>('resumen')
+  const [desde, setDesde] = useState(diaCaracas())
+  const [hasta, setHasta] = useState(diaCaracas())
+  const [busca, setBusca] = useState('')
   const [estadoFiltro, setEstadoFiltro] = useState('')
+  const [ventas, setVentas] = useState<VentaHistorial[]>([])
+  const [cargando, setCargando] = useState(false)
+  const [errorHist, setErrorHist] = useState('')
+  const [abierta, setAbierta] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (vista !== 'historico' || !desde || !hasta) return
+    let vivo = true
+    setCargando(true)
+    setErrorHist('')
+    const d = new Date(`${desde}T00:00:00-04:00`).toISOString()
+    const h = new Date(`${hasta}T00:00:00-04:00`)
+    h.setDate(h.getDate() + 1)
+    api
+      .get<VentaHistorial[]>(`/ventas/historial?desde=${encodeURIComponent(d)}&hasta=${encodeURIComponent(h.toISOString())}`)
+      .then((v) => { if (vivo) setVentas(v) })
+      .catch((e) => { if (vivo) setErrorHist(mensajeError(e)) })
+      .finally(() => { if (vivo) setCargando(false) })
+    return () => { vivo = false }
+  }, [vista, desde, hasta])
+
+  const ventasFiltradas = ventas.filter((v) => {
+    const q = busca.trim().toLowerCase()
+    const texto = `#${v.numeroDia} jornada ${v.jornadaNumero} ${v.referencia} ${v.tomadoPor.nombre} ${v.items.map((i) => i.nombrePlato).join(' ')} ${v.pagos.map((pg) => `${pg.metodo} ${pg.cobradoPor} #${pg.numero}`).join(' ')}`.toLowerCase()
+    return (!q || texto.includes(q)) && (!estadoFiltro || v.estado === estadoFiltro)
+  })
+  const totalHistorico = ventasFiltradas
+    .filter((v) => v.estado === 'pagado')
+    .reduce((s2, v) => s2 + v.totalUsd, 0)
 
   // La API devuelve pedidos y cobros de la jornada abierta (con `cifras`, todos los pedidos).
   const pagosHoy = db.pagos
@@ -39,18 +92,6 @@ export function Resumen({ usuario }: { usuario: Usuario }) {
     return [...map.entries()].map(([metodo, v]) => ({ metodo, ...v }))
   }, [pagosHoy])
   const maxMetodo = Math.max(1, ...desglose.map((d) => d.montoUsd))
-  const metodos = [...new Set(pagosHoy.map((p) => p.metodoNombre))]
-  const cobrosFiltrados = pagosHoy.filter((pg) => {
-    const ped = db.pedidos.find((p) => p.id === pg.pedidoId)
-    const q = buscaCobro.trim().toLowerCase()
-    const texto = `#${pg.numero} #${pg.numeroDia} ${ped?.referencia ?? ''} ${pg.metodoNombre} ${pg.cobradoPor}`.toLowerCase()
-    return (!q || texto.includes(q)) && (!metodoFiltro || pg.metodoNombre === metodoFiltro)
-  })
-  const pedidosFiltrados = pedidosHoy.filter((p) => {
-    const q = buscaPedido.trim().toLowerCase()
-    const texto = `#${p.numeroDia} ${p.referencia} ${p.tomadoPorNombre} ${p.items.map((i) => i.nombrePlato).join(' ')}`.toLowerCase()
-    return (!q || texto.includes(q)) && (!estadoFiltro || p.estado === estadoFiltro)
-  })
 
   return (
     <>
@@ -61,13 +102,12 @@ export function Resumen({ usuario }: { usuario: Usuario }) {
             value={vista}
             onChange={setVista}
             tabs={[
-              { id: 'ventas', nombre: 'Ventas del día' },
-              { id: 'cobros', nombre: 'Cobros', badge: pagosHoy.length },
-              { id: 'anulaciones', nombre: 'Pedidos y anulaciones', badge: pedidosHoy.length },
+              { id: 'resumen', nombre: 'Resumen del día' },
+              { id: 'historico', nombre: 'Histórico de ventas' },
             ]}
           />
 
-          {vista === 'ventas' && (
+          {vista === 'resumen' && (
             <div className="panel">
               <div className="kpis">
                 <div className="kpi hl">
@@ -135,130 +175,101 @@ export function Resumen({ usuario }: { usuario: Usuario }) {
             </div>
           )}
 
-          {vista === 'cobros' && (
+          {vista === 'historico' && (
             <div className="cardbox fill panel">
-              <h3>Registro de ventas de hoy</h3>
+              <h3>Histórico de ventas</h3>
               <div className="adm-tools">
-                <input type="search" placeholder="Buscar por n.º, cliente, método o quién cobró…" value={buscaCobro} onChange={(e) => setBuscaCobro(e.target.value)} />
-                <select value={metodoFiltro} onChange={(e) => setMetodoFiltro(e.target.value)} aria-label="Filtrar por método">
-                  <option value="">Todos los métodos</option>
-                  {metodos.map((m) => (<option key={m} value={m}>{m}</option>))}
-                </select>
-              </div>
-              <div className="box-scroll">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>#</th>
-                      <th>Fecha y hora</th>
-                      <th>Pedido</th>
-                      <th>Cliente</th>
-                      <th>Ítems</th>
-                      <th>Método</th>
-                      <th>Cobró</th>
-                      <th className="r">$</th>
-                      <th className="r">Bs (tasa del cobro)</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {cobrosFiltrados.map((pg) => {
-                      const ped = db.pedidos.find((p) => p.id === pg.pedidoId)
-                      return (
-                        <tr key={pg.id}>
-                          <td>#{pg.numero}</td>
-                          <td>{fechaHora(pg.creadoEl)}</td>
-                          <td>#{pg.numeroDia}</td>
-                          <td>{ped?.referencia ?? '—'}</td>
-                          <td>{ped?.items.reduce((s, i) => s + i.cantidad, 0) ?? 0}</td>
-                          <td>
-                            <span className="chip">{pg.metodoNombre}</span>
-                          </td>
-                          <td>{pg.cobradoPor}</td>
-                          <td className="r">{fmtUsd(pg.montoUsd)}</td>
-                          <td className="r">{pg.montoBs !== null ? `${fmtBs(pg.montoBs)} · ${pg.tasaBcv}` : '—'}</td>
-                        </tr>
-                      )
-                    })}
-                    {cobrosFiltrados.length === 0 && (
-                      <tr>
-                        <td colSpan={9} style={{ color: 'var(--mut)' }}>
-                          {pagosHoy.length === 0 ? 'Todavía no hay cobros en esta jornada.' : 'Ningún cobro coincide con el filtro.'}
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-
-          {vista === 'anulaciones' && (
-            <div className="cardbox fill panel">
-              <h3>Pedidos de hoy (y anulaciones)</h3>
-              <div className="adm-tools">
-                <input type="search" placeholder="Buscar por n.º, cliente, plato o quién lo tomó…" value={buscaPedido} onChange={(e) => setBuscaPedido(e.target.value)} />
+                <label>Desde <input type="date" value={desde} max={hasta} onChange={(e) => setDesde(e.target.value)} /></label>
+                <label>Hasta <input type="date" value={hasta} min={desde} onChange={(e) => setHasta(e.target.value)} /></label>
+                <button type="button" className="uperm-btn" onClick={() => { setDesde(diaCaracas()); setHasta(diaCaracas()) }}>Hoy</button>
+                <button type="button" className="uperm-btn" onClick={() => { setDesde(diaCaracas(-6)); setHasta(diaCaracas()) }}>7 días</button>
+                <button type="button" className="uperm-btn" onClick={() => { setDesde(diaCaracas(-29)); setHasta(diaCaracas()) }}>30 días</button>
+                <input type="search" placeholder="Buscar por n.º, cliente, plato, método…" value={busca} onChange={(e) => setBusca(e.target.value)} />
                 <select value={estadoFiltro} onChange={(e) => setEstadoFiltro(e.target.value)} aria-label="Filtrar por estado">
                   <option value="">Todos los estados</option>
-                  <option value="cocina">En cocina</option>
-                  <option value="cobrar">Por cobrar</option>
                   <option value="pagado">Pagado</option>
                   <option value="anulado">Anulado</option>
+                  <option value="cobrar">Por cobrar</option>
+                  <option value="cocina">En cocina</option>
                 </select>
               </div>
+              <p className="cfg-note">
+                {cargando ? 'Cargando…' : errorHist || `${ventasFiltradas.length} venta(s) · total pagado ${fmtUsd(totalHistorico)} · toca una fila para ver el detalle completo.`}
+              </p>
               <div className="box-scroll">
                 <table>
                   <thead>
                     <tr>
-                      <th>#</th>
+                      <th># Pedido</th>
                       <th>Fecha y hora</th>
                       <th>Cliente</th>
-                      <th>Tomó</th>
+                      <th>Detalle</th>
                       <th>Estado</th>
                       <th className="r">Total</th>
                       <th />
                     </tr>
                   </thead>
                   <tbody>
-                    {pedidosFiltrados.map((p) => (
-                      <tr key={p.id}>
-                        <td>#{p.numeroDia}</td>
-                        <td>{fechaHora(p.creadoEl)}</td>
-                        <td>{p.referencia}</td>
-                        <td>{p.tomadoPorNombre}</td>
-                        <td>
-                          {p.estado === 'anulado' ? (
-                            <span className="chip" title={p.motivoAnulacion ?? ''}>
-                              Anulado por {p.anuladoPor}: {p.motivoAnulacion}
-                            </span>
-                          ) : (
-                            <span className="chip">
-                              {p.estado === 'cocina' ? 'En cocina' : p.estado === 'cobrar' ? 'Por cobrar' : 'Pagado'}
-                            </span>
-                          )}
-                        </td>
-                        <td className="r">{fmtUsd(p.totalUsd)}</td>
-                        <td className="r">
-                          {p.estado !== 'anulado' && (
-                            <button className="uperm-btn" onClick={() => setAAnular(p)}>
-                              Anular
-                            </button>
-                          )}
-                        </td>
-                      </tr>
+                    {ventasFiltradas.map((v) => (
+                      <Fragment key={v.id}>
+                        <tr onClick={() => setAbierta(abierta === v.id ? null : v.id)} style={{ cursor: 'pointer' }}>
+                          <td>#{v.numeroDia} <small>(jornada {v.jornadaNumero})</small></td>
+                          <td>{fechaHora(v.creadoEl)}</td>
+                          <td>{v.referencia}</td>
+                          <td>{v.items.map((it) => `${it.cantidad}× ${it.nombrePlato}`).join(', ')}</td>
+                          <td>
+                            {v.estado === 'anulado' ? (
+                              <span className="chip">Anulado por {v.anuladoPor?.nombre}: {v.motivoAnulacion}</span>
+                            ) : (
+                              <span className="chip">{v.estado === 'cocina' ? 'En cocina' : v.estado === 'cobrar' ? 'Por cobrar' : 'Pagado'}</span>
+                            )}
+                          </td>
+                          <td className="r"><b>{fmtUsd(v.totalUsd)}</b></td>
+                          <td className="r">{abierta === v.id ? '▾' : '▸'}</td>
+                        </tr>
+                        {abierta === v.id && (
+                          <tr>
+                            <td colSpan={7}>
+                              <b>Tomó:</b> {v.tomadoPor.nombre}
+                              {v.cobradoEl && <> · <b>Cobrado:</b> {fechaHora(v.cobradoEl)}</>}
+                              {v.anuladoEl && <> · <b>Anulado:</b> {fechaHora(v.anuladoEl)}</>}
+                              <br />
+                              {v.items.map((it, k) => (
+                                <span key={k}>{it.cantidad}× {it.nombrePlato} — {fmtUsd(it.precioUsd)} c/u<br /></span>
+                              ))}
+                              {v.pagos.map((pg) => (
+                                <span key={pg.numero}>
+                                  Cobro #{pg.numero}: {pg.metodo} {fmtUsd(pg.montoUsd)}
+                                  {pg.montoBs !== null && <> ({fmtBs(pg.montoBs)} a tasa {pg.tasaBcv})</>}
+                                  {' '}· cobró {pg.cobradoPor} · {fechaHora(pg.creadoEl)}<br />
+                                </span>
+                              ))}
+                              {v.estado !== 'anulado' && (
+                                <button
+                                  className="uperm-btn"
+                                  onClick={() => {
+                                    const ped = db.pedidos.find((pp) => pp.id === v.id)
+                                    if (ped) setAAnular(ped)
+                                  }}
+                                >
+                                  Anular pedido
+                                </button>
+                              )}
+                            </td>
+                          </tr>
+                        )}
+                      </Fragment>
                     ))}
-                    {pedidosFiltrados.length === 0 && (
+                    {!cargando && ventasFiltradas.length === 0 && (
                       <tr>
                         <td colSpan={7} style={{ color: 'var(--mut)' }}>
-                          {pedidosHoy.length === 0 ? 'Sin pedidos en esta jornada.' : 'Ningún pedido coincide con el filtro.'}
+                          Sin ventas en ese rango de fechas.
                         </td>
                       </tr>
                     )}
                   </tbody>
                 </table>
               </div>
-              <p className="cfg-note">
-                Anular exige motivo y queda registrado con tu nombre; el pedido anulado no suma en el cierre (§15.2).
-              </p>
             </div>
           )}
 

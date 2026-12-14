@@ -4,6 +4,10 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) · Versiona
 Para publicar una versión: `npm version patch|minor|major --no-git-tag-version` y añade su entrada aquí.
 La versión de `package.json` se muestra en el footer y en la pantalla de acceso.
 
+## [2.16.0] - 2026-12-14
+### Cambiado
+- Ventas queda en dos pestañas: «Resumen del día» e «Histórico de ventas» con filtro por fechas (hoy / 7 / 30 días o rango), búsqueda, filtro por estado y detalle completo de cada venta al tocarla — ítems, cobros y anulaciones en un solo histórico (pedido de Elis). Requiere backend v1.9.0.
+
 ## [2.15.0] - 2026-12-14
 ### Añadido
 - Dentro de Cierre, pestaña propia «Historial de cierres» junto a «Cierre del día», con contador de días cerrados (pedido de Elis).
