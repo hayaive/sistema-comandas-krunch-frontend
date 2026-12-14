@@ -12,7 +12,7 @@ createRoot(document.getElementById('root')!).render(
 // PWA instalable (§15.6): registra el service worker solo en producción.
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js')
+    navigator.serviceWorker.register('/sw.js?v=2')
       .then((reg) => reg.update())
       .catch(() => {
         /* sin SW la app funciona igual en el navegador */
