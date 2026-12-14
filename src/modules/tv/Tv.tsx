@@ -141,7 +141,7 @@ export function Tv() {
 
   return (
     <div className="krunch tv-full">
-      <div className="tv">
+      <div className={`tv tv-plantilla-${cart.plantilla}`}>
         <div className="tv-head">
           <span className="logo-card">
             <img src="/logo-krunch.png" alt="Krunch" />
