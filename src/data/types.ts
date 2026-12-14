@@ -20,10 +20,16 @@ export interface Categoria {
   icono: string | null
 }
 
+export type MonedaPrecio = 'usd' | 'bs'
+
 export interface Plato {
   id: string
   nombre: string
   categoriaId: string
+  /** Monto en su moneda (Bs 1.000 fijo o $1 fijo, según moneda). */
+  precio: number
+  moneda: MonedaPrecio
+  /** Alias de compatibilidad = precio. */
   precioUsd: number
   fotoUrl: string
   disponible: boolean
@@ -41,8 +47,11 @@ export interface PedidoItem {
   platoId: string | null
   /** Copia del nombre al momento de vender: el pedido de hoy no cambia (§9). */
   nombrePlato: string
-  /** Copia del precio al momento de vender. */
+  /** Moneda y precio copiados al vender, con equivalentes a la tasa del pedido. */
+  moneda: MonedaPrecio
+  precio: number
   precioUsd: number
+  precioBs: number | null
   cantidad: number
   /** Nota por plato, p. ej. «sin cebolla» (§15.7). */
   nota: string
@@ -62,6 +71,9 @@ export interface Pedido {
   tomadoPorId: string
   tomadoPorNombre: string
   totalUsd: number
+  /** Total en Bs y tasa guardados al vender (histórico). */
+  totalBs: number | null
+  tasaBcv: number | null
   creadoEl: string
   listoEl: string | null
   cobradoEl: string | null

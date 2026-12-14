@@ -132,7 +132,9 @@ export function Caja({ usuario }: { usuario: Usuario }) {
                     </b>
                     <span>
                       {p.referencia || 'Mostrador'} · {p.tomadoPorNombre} · {hora(p.creadoEl)} ·{' '}
-                      {fmtBsDe(p.totalUsd, db.config.tasaBcv)}
+                      {p.totalBs !== null && p.totalBs !== undefined
+                        ? fmtBs(p.totalBs)
+                        : fmtBsDe(p.totalUsd, db.config.tasaBcv)}
                     </span>
                   </div>
                   <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end' }}>

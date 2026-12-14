@@ -3,7 +3,8 @@ import { useDb } from '../../data/store'
 import { getSnapshot } from '../../data/repo'
 import { asignarIconoCategoria, borrarCategoria, borrarFotoPlato, borrarPlato, guardarCartelera, guardarCategoria, guardarPlato, intercambiarCategorias, subirFotoPlato, tienePermiso } from '../../data/actions'
 import { fotoSrc, mensajeError } from '../../lib/api'
-import type { Plato, Usuario } from '../../data/types'
+import type { MonedaPrecio, Plato, Usuario } from '../../data/types'
+import { fmtEquivalente } from '../../lib/format'
 import { useAccion, useToast } from '../../components/Toast'
 import { SubTabs } from '../../components/SubTabs'
 import { ICONOS_CATEGORIA, iconoCategoria } from '../../data/iconos3d'
@@ -41,6 +42,7 @@ export function Platos({ usuario }: { usuario: Usuario }) {
   const [nombre, setNombre] = useState('')
   const [categoriaId, setCategoriaId] = useState('')
   const [precio, setPrecio] = useState('')
+  const [moneda, setMoneda] = useState<MonedaPrecio>('usd')
   const [fotoUrl, setFotoUrl] = useState(FOTOS_SEMILLA[0])
   const [fotoNueva, setFotoNueva] = useState<string | null>(null)
   const [quitarFoto, setQuitarFoto] = useState(false)
@@ -59,6 +61,7 @@ export function Platos({ usuario }: { usuario: Usuario }) {
     setEditando(null)
     setNombre('')
     setPrecio('')
+    setMoneda('usd')
     setCategoriaId(categorias[0]?.id ?? '')
     setFotoUrl(FOTOS_SEMILLA[0])
     setFotoNueva(null)
@@ -69,7 +72,8 @@ export function Platos({ usuario }: { usuario: Usuario }) {
   const abrirEditar = (p: Plato) => {
     setEditando(p)
     setNombre(p.nombre)
-    setPrecio(String(p.precioUsd))
+    setPrecio(String(p.precio ?? p.precioUsd))
+    setMoneda(p.moneda ?? 'usd')
     setCategoriaId(p.categoriaId)
     setFotoUrl(p.fotoUrl)
     setFotoNueva(null)
@@ -108,6 +112,7 @@ export function Platos({ usuario }: { usuario: Usuario }) {
       nombre: nombre.trim(),
       categoriaId,
       precioUsd: precioNum,
+      moneda,
       // Con foto nueva, fotoUrl la pone la subida; sin ella, la elegida (o vacía si la quitó).
       fotoUrl: fotoNueva ? (editando?.fotoUrl ?? '') : quitarFoto ? '' : fotoUrl,
     }
@@ -187,20 +192,39 @@ export function Platos({ usuario }: { usuario: Usuario }) {
               <span>{categorias.find((c) => c.id === p.categoriaId)?.nombre}</span>
             </div>
             <label style={{ display: 'flex', alignItems: 'center', gap: 6, color: 'var(--mut)', fontSize: '.85rem', fontWeight: 700 }}>
-              ${' '}
+              <select
+                value={p.moneda ?? 'usd'}
+                disabled={ocupado}
+                aria-label={`Moneda del precio de ${p.nombre}`}
+                title="Moneda en que se fija el precio de este plato"
+                onChange={(e) =>
+                  void run(
+                    () => guardarPlato(p.id, { moneda: e.target.value as MonedaPrecio }),
+                    e.target.value === 'bs'
+                      ? `«${p.nombre}» ahora se fija en bolívares`
+                      : `«${p.nombre}» ahora se fija en dólares`,
+                  )
+                }
+              >
+                <option value="usd">$</option>
+                <option value="bs">Bs</option>
+              </select>
               <input
                 type="text"
                 inputMode="decimal"
                 pattern="[0-9]*[.,]?[0-9]*"
-                defaultValue={p.precioUsd.toFixed(2)}
-                key={`${p.id}-${p.precioUsd}`}
+                defaultValue={(p.precio ?? p.precioUsd).toFixed(2)}
+                key={`${p.id}-${p.precio ?? p.precioUsd}-${p.moneda ?? 'usd'}`}
                 onBlur={(e) => {
                   const v = Math.round(Number(e.target.value.replace(',', '.')) * 100) / 100
-                  if (v > 0 && v !== p.precioUsd) {
+                  if (v > 0 && v !== (p.precio ?? p.precioUsd)) {
                     void run(() => guardarPlato(p.id, { precioUsd: v }), 'Precio actualizado en el punto de venta')
                   }
                 }}
               />
+              <span title="Equivalente con la tasa del día">
+                ≈ {fmtEquivalente(p.precio ?? p.precioUsd, p.moneda ?? 'usd', db.config.tasaBcv)}
+              </span>
             </label>
             <label className="tv-toggle" title="Mostrar en la TV (cartelera)">
               <span>TV</span>
@@ -287,15 +311,36 @@ export function Platos({ usuario }: { usuario: Usuario }) {
                 </option>
               ))}
             </select>
-            <input
-              type="text"
-              inputMode="decimal"
-              pattern="[0-9]*[.,]?[0-9]*"
-              placeholder="Precio $"
-              value={precio}
-              onChange={(e) => setPrecio(e.target.value)}
-              required
-            />
+            <div style={{ display: 'flex', gap: 8 }}>
+              <select
+                value={moneda}
+                onChange={(e) => setMoneda(e.target.value as MonedaPrecio)}
+                aria-label="Moneda del precio"
+                title="Moneda en que se fija el precio de este plato"
+                style={{ flex: 'none' }}
+              >
+                <option value="usd">$ Dólares</option>
+                <option value="bs">Bs Bolívares</option>
+              </select>
+              <input
+                type="text"
+                inputMode="decimal"
+                pattern="[0-9]*[.,]?[0-9]*"
+                placeholder={moneda === 'bs' ? 'Precio Bs (ej.: 1000)' : 'Precio $ (ej.: 1.06)'}
+                value={precio}
+                onChange={(e) => setPrecio(e.target.value)}
+                required
+                style={{ flex: 1 }}
+              />
+            </div>
+            <p className="cfg-note" style={{ margin: 0 }}>
+              {moneda === 'bs'
+                ? 'Precio fijo en bolívares: el equivalente en $ se calcula con la tasa del día.'
+                : 'Precio fijo en dólares: el equivalente en Bs se calcula con la tasa del día.'}
+              {precio.trim() &&
+                Number(precio.replace(',', '.')) > 0 &&
+                ` Hoy equivale a ≈ ${fmtEquivalente(Math.round(Number(precio.replace(',', '.')) * 100) / 100, moneda, db.config.tasaBcv)}.`}
+            </p>
             <button type="submit" disabled={ocupado}>{ocupado ? 'Guardando…' : editando ? 'Guardar' : 'Agregar'}</button>
           </form>
           <div className="foto-picker">

@@ -142,7 +142,7 @@ export async function guardarNegocio(cambios: Partial<{ nombreNegocio: string; d
 
 /* ------------------------------ catálogo ------------------------------ */
 
-type PlatoDatos = Omit<Plato, 'id' | 'creadoEl'>
+type PlatoDatos = Omit<Plato, 'id' | 'creadoEl' | 'precio'>
 
 /** Crea (sin id) o actualiza un plato. Devuelve el plato que guardó la API. */
 export async function guardarPlato(id: string | null, datos: Partial<PlatoDatos>): Promise<Plato> {

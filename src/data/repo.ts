@@ -35,6 +35,8 @@ export interface PedidoApi {
   referencia: string
   notaGeneral: string
   totalUsd: number
+  totalBs?: number | null
+  tasaBcv?: number | null
   creadoEl: string
   listoEl: string | null
   cobradoEl: string | null
@@ -56,6 +58,8 @@ export const aPedido = (p: PedidoApi): Pedido => ({
   tomadoPorId: p.tomadoPor?.id ?? '',
   tomadoPorNombre: p.tomadoPor?.nombre ?? '',
   totalUsd: p.totalUsd,
+  totalBs: p.totalBs ?? null,
+  tasaBcv: p.tasaBcv ?? null,
   creadoEl: p.creadoEl,
   listoEl: p.listoEl,
   cobradoEl: p.cobradoEl,
@@ -63,7 +67,12 @@ export const aPedido = (p: PedidoApi): Pedido => ({
   motivoAnulacion: p.motivoAnulacion,
   editadoEl: p.editadoEn ?? null,
   editadoPor: nombreDe(p.editadoPor),
-  items: p.items,
+  items: p.items.map((i) => ({
+    ...i,
+    moneda: i.moneda ?? 'usd',
+    precio: i.precio ?? i.precioUsd,
+    precioBs: i.precioBs ?? null,
+  })),
 })
 
 export interface PagoApi {
