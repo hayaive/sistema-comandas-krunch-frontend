@@ -5,6 +5,8 @@ Para publicar una versión: `npm version patch|minor|major --no-git-tag-version`
 La versión de `package.json` se muestra en el footer y en la pantalla de acceso.
 
 ## [2.19.2] - 2026-12-14
+### Corregido
+- Editar/Nuevo plato en móvil: el selector de moneda ocupaba todo el ancho y el campo de precio quedaba fuera de la tarjeta, sin dónde escribir el precio (reporte de Elis). Ahora moneda compacta + precio visible y editable, con equivalente en vivo.
 ### Cambiado
 - Aviso de actualización: fuera la píldora negra montada sobre la barra de comanda en móvil (se veía fea y poco amigable, reporte de Elis). Ahora es un diálogo centrado estilo Krunch —logo K, «¡Actualización disponible!»— con «Ahora no» (no vuelve a molestar en esa sesión; reaparece al reabrir si sigue desactualizada) y «Actualizar».
 
