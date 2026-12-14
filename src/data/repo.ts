@@ -68,6 +68,7 @@ export const aPedido = (p: PedidoApi): Pedido => ({
 
 export interface PagoApi {
   id: string
+  numero?: number
   pedidoId: string
   numeroDia: number
   metodo: { id: string; nombre: string; moneda: 'usd' | 'bs' }
@@ -79,6 +80,7 @@ export interface PagoApi {
 }
 export const aPago = (p: PagoApi): Pago => ({
   id: p.id,
+  numero: p.numero ?? 0,
   pedidoId: p.pedidoId,
   numeroDia: p.numeroDia,
   metodoId: p.metodo.id,
@@ -115,6 +117,7 @@ export const aCierre = (c: CierreApi): Cierre => ({
 
 interface TasaApi {
   id: string
+  numero?: number
   tasa: number
   creadoEl: string
   cambiadoPor: Ref | string
@@ -124,6 +127,7 @@ interface TasaApi {
 }
 const aTasa = (t: TasaApi): TasaHistorial => ({
   id: t.id,
+  numero: t.numero ?? 0,
   origen: t.origen === 'bcv' || t.origen === 'semilla' ? t.origen : 'manual',
   tasaAnterior: t.tasaAnterior ?? null,
   tasaNueva: t.tasa,

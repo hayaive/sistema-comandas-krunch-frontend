@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { useDb } from '../../data/store'
 import { cerrarDia } from '../../data/actions'
 import type { Cierre } from '../../data/types'
-import { fmtBsDe, fmtUsd, hora } from '../../lib/format'
+import { fechaHora, fmtBsDe, fmtUsd, hora } from '../../lib/format'
 import { usePrint } from '../../components/print'
 import { CierrePrint } from '../../components/Tickets'
 import { confeti, useAccion } from '../../components/Toast'
@@ -15,6 +15,12 @@ export function CierreDia() {
   const print = usePrint()
   const { ocupado, run } = useAccion()
   const [cierreObj, setCierreHecho] = useState<Cierre | null>(null)
+  const [buscaCierre, setBuscaCierre] = useState('')
+  const cierresFiltrados = db.cierres.filter((c) => {
+    const q = buscaCierre.trim().toLowerCase()
+    const texto = `#${c.jornada} ${c.fecha} ${c.cerradoPor} ${c.desgloseMetodos.map((d) => d.metodo).join(' ')}`.toLowerCase()
+    return !q || texto.includes(q)
+  })
 
   // La API ya devuelve solo los cobros de la jornada abierta.
   const pagosHoy = db.pagos
@@ -101,6 +107,48 @@ export function CierreDia() {
           Al cerrar, el día queda bloqueado en el historial del Admin y arranca una jornada nueva.
         </p>
       </div>
+      </div>
+      <div className="cardbox fill" style={{ marginTop: 16 }}>
+        <h3>Historial de cierres</h3>
+        <div className="adm-tools">
+          <input type="search" placeholder="Buscar por n.º de jornada, fecha o quién cerró…" value={buscaCierre} onChange={(e) => setBuscaCierre(e.target.value)} />
+        </div>
+        <div className="box-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th># Jornada</th>
+                <th>Fecha y hora del cierre</th>
+                <th className="r">Total</th>
+                <th className="r">Pedidos</th>
+                <th className="r">Ticket prom.</th>
+                <th>Cerró</th>
+                <th>Por método</th>
+              </tr>
+            </thead>
+            <tbody>
+              {cierresFiltrados.map((c) => (
+                <tr key={c.id}>
+                  <td>#{c.jornada}</td>
+                  <td>{fechaHora(c.creadoEl)}</td>
+                  <td className="r"><b>{fmtUsd(c.totalUsd)}</b></td>
+                  <td className="r">{c.numPedidos}</td>
+                  <td className="r">{fmtUsd(c.ticketPromedio)}</td>
+                  <td>{c.cerradoPor}</td>
+                  <td>{c.desgloseMetodos.map((d) => `${d.metodo}: ${fmtUsd(d.montoUsd)}`).join(' · ')}</td>
+                </tr>
+              ))}
+              {cierresFiltrados.length === 0 && (
+                <tr>
+                  <td colSpan={7} style={{ color: 'var(--mut)' }}>
+                    {db.cierres.length === 0 ? 'Aún no se ha cerrado ningún día.' : 'Ningún cierre coincide con la búsqueda.'}
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+        <p className="cfg-note">Los días cerrados se consultan, no se editan.</p>
       </div>
     </div>
   {cierreObj && (

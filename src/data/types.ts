@@ -85,6 +85,8 @@ export interface MetodoPago {
 
 export interface Pago {
   id: string
+  /** Correlativo global del cobro (histórico). */
+  numero: number
   pedidoId: string
   /** N.º del pedido en su jornada (lo trae la API: Caja no tiene los pedidos ya pagados). */
   numeroDia: number
@@ -123,6 +125,8 @@ export type OrigenTasa = 'manual' | 'bcv' | 'semilla'
 
 export interface TasaHistorial {
   id: string
+  /** Correlativo global del registro (histórico). */
+  numero: number
   origen: OrigenTasa
   /** null en el primer registro (la tasa de la semilla). */
   tasaAnterior: number | null
