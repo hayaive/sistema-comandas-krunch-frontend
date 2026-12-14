@@ -1,16 +1,31 @@
-/* Krunch · Service worker mínimo (PWA instalable, decisión §15.6).
-   Cachea el cascarón de la app para que abra rápido en los equipos del
-   puesto. Los datos viven en la API; este SW no los toca. */
-const CACHE = 'krunch-v1'
+/* Krunch · Service worker (PWA instalable, decisión §15.6).
+   Limpieza interna (Elis 2026-12-14): al activarse borra TODAS las
+   cachés viejas y el manifiesto/iconos van siempre a la red primero,
+   para que un cambio de icono se vea sin que el cliente borre nada. */
+const CACHE = 'krunch-v2'
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['/','/index.html','/manifest.webmanifest','/logo-krunch.png'])).then(() => self.skipWaiting()))
+  e.waitUntil(
+    caches.open(CACHE)
+      .then((c) => c.addAll(['/', '/index.html', '/manifest.webmanifest', '/logo-krunch.png', '/icon-k-192.png', '/icon-k-512.png', '/icon-k-maskable-512.png']))
+      .then(() => self.skipWaiting()),
+  )
 })
 self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()))
+  e.waitUntil(
+    caches.keys()
+      .then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim()),
+  )
 })
 self.addEventListener('fetch', (e) => {
   const { request } = e
   if (request.method !== 'GET') return
+  const url = new URL(request.url)
+  // Manifiesto e iconos: red primero (nunca servir una copia vieja).
+  if (url.pathname === '/manifest.webmanifest' || /icon.*\.png$/.test(url.pathname) || url.pathname === '/favicon.svg') {
+    e.respondWith(fetch(request).catch(() => caches.match(request)))
+    return
+  }
   if (request.mode === 'navigate') {
     e.respondWith(fetch(request).catch(() => caches.match('/index.html')))
     return
