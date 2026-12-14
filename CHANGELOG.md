@@ -10,7 +10,7 @@ La versión de `package.json` se muestra en el footer y en la pantalla de acceso
 - Todos los históricos muestran fecha completa con hora y número secuencial: cobro #, pedido #, jornada # y registro de tasa #.
 ### Cambiado
 - El Historial de cierres se mudó del Resumen al módulo Cierre del día.
-- Icono del navegador (favicon) con el icono corregido sobre crema.
+- Icono del navegador (favicon) dedicado: la K del logo sobre naranja, legible en la pestaña (elección de Elis).
 
 ## [2.13.0] - 2026-12-12
 ### Agregado
