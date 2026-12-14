@@ -240,3 +240,28 @@ body { margin: 0; background: #fff6e9; }
 .krunch .precio-fila { display: flex; gap: 8px; }
 .krunch .precio-fila select { flex: 0 1 auto; width: auto; max-width: 46%; }
 .krunch .precio-fila input { flex: 1 1 auto; width: auto; min-width: 0; }
+
+/* Regla de cobro de Elis (2026-12-14): restante bloquea, excedente = vuelto. */
+.krunch .cobrar-form label { color: #fff; }
+.krunch .cobrar-form input {
+  width: 100%; min-width: 0; padding: 13px 14px; border: 1.5px solid var(--line);
+  border-radius: 14px; background: #fffaf2; color: var(--ink); font: inherit;
+  font-size: 16px; font-weight: 700;
+}
+.krunch .cobro-estado { font-weight: 800; text-align: center; overflow-wrap: break-word; }
+.krunch .cobro-estado.falta { color: #ffb4a2; }
+.krunch .cobro-estado.excedente { color: #ffd166; }
+.krunch .cobro-estado.exacto { color: #7ee2a8; }
+.krunch .mixto-excedente { font-weight: 800; color: #ffd166; }
+.krunch .vuelto-nota { font-size: .78rem; font-weight: 700; color: var(--mut); margin-top: 2px; }
+.krunch .vuelto-veil { z-index: 80; }
+.krunch .vuelto-dialogo {
+  width: min(400px, 100%); background: #fffdf8; border: 1.5px solid #f7e8d2;
+  border-radius: 26px; box-shadow: 0 24px 60px rgba(60,28,4,.35);
+  padding: 28px 24px 22px; text-align: center; color: var(--ink);
+}
+.krunch .vuelto-dialogo h3 { margin: 0 0 8px; font-size: 1.3rem; letter-spacing: -.02em; overflow-wrap: break-word; }
+.krunch .vuelto-dialogo p { margin: 0 0 18px; font-weight: 700; color: var(--mut); }
+.krunch .vuelto-acciones { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; }
+.krunch .vuelto-acciones .cobrar { width: 100%; padding: 12px 14px; white-space: normal; }
+.krunch .cobrar:disabled { opacity: .4; box-shadow: none; cursor: default; }

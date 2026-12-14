@@ -72,9 +72,12 @@ export async function marcarListo(pedidoId: string): Promise<void> {
   void refrescar('pedidos').catch(() => {})
 }
 
-/** Cobro simple: un método por el total. La API congela SU tasa (§7.2). */
-export async function cobrarPedido(pedidoId: string, metodoId: string): Promise<Pago[]> {
-  const pagos = (await api.post<PagoApi[]>(`/pedidos/${pedidoId}/cobro`, { metodoId })).map(aPago)
+/** Cobro simple: un método, con el monto RECIBIDO real en $ (Elis 2026-12-14:
+    si es menor que el total no se procesa; si es mayor, la API registra el
+    vuelto). La API congela SU tasa (§7.2). */
+export async function cobrarPedido(pedidoId: string, metodoId: string, montoUsd?: number): Promise<Pago[]> {
+  const cuerpo = montoUsd !== undefined ? { metodoId, montoUsd } : { metodoId }
+  const pagos = (await api.post<PagoApi[]>(`/pedidos/${pedidoId}/cobro`, cuerpo)).map(aPago)
   aplicar((db) => ({
     pedidos: db.pedidos.map((p) => (p.id === pedidoId ? { ...p, estado: 'pagado' as const } : p)),
     pagos: [...db.pagos, ...pagos],
@@ -83,7 +86,7 @@ export async function cobrarPedido(pedidoId: string, metodoId: string): Promise<
   return pagos
 }
 
-/** Pago mixto: partes por método que suman el total exacto. */
+/** Pago mixto: partes por método; la suma recibida debe ser >= total (el excedente es vuelto). */
 export async function cobrarMixto(
   pedidoId: string,
   partes: { metodoId: string; montoUsd: number }[],

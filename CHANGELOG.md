@@ -4,6 +4,12 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) · Versiona
 Para publicar una versión: `npm version patch|minor|major --no-git-tag-version` y añade su entrada aquí.
 La versión de `package.json` se muestra en el footer y en la pantalla de acceso.
 
+## [2.20.0] - 2026-12-14
+### Añadido
+- Regla de cobro de Elis en Caja (simple y mixto): se va descontando lo pagado; si el monto recibido es menor que el total NO se puede procesar (botón bloqueado con el restante en $ y Bs), y si es mayor sí se cobra, con alerta modal «Excedente de $x (Bs y): entregar vuelto al cliente» para confirmar antes de procesar.
+- Cobro simple con campo «Monto recibido» en la moneda del método elegido (Bs o $, coma o punto decimal), precargado con el total y equivalente en vivo; se envía a la API el monto recibido real.
+- Pago mixto: ya no exige suma exacta ni recorta al total; envía lo recibido real y el excedente se muestra como vuelto. El vuelto que devuelve la API se muestra en el cobro confirmado y en el registro de ventas.
+
 ## [2.19.3] - 2026-12-14
 ### Corregido
 - Pago mixto en móvil: el apartado se salía de pantalla y cortaba textos, campos y el botón Cobrar (reporte de Elis). Ahora las filas método+monto viven dentro de la tarjeta a 360–390 px, sin desborde.
