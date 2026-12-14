@@ -4,6 +4,10 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) · Versiona
 Para publicar una versión: `npm version patch|minor|major --no-git-tag-version` y añade su entrada aquí.
 La versión de `package.json` se muestra en el footer y en la pantalla de acceso.
 
+## [2.20.2] - 2026-12-14
+
+### Corregido
+- Botones de regresar visibles donde faltaban (auditoría de navegación pedida por Elis): cobrar simple y mixto ahora tienen «← Volver a por cobrar» arriba (antes solo se salía tocando fuera); editar un pedido desde Caja tiene «← Volver» en el encabezado (antes el Cancelar quedaba dentro de la hoja de comanda cerrada en móvil); el formulario de usuarios abre como ventana superpuesta con × visible (antes caía debajo de la lista, fuera de pantalla en móvil, igual que pasaba con Platos).
 ## [2.20.0] - 2026-12-14
 ### Añadido
 - Regla de cobro de Elis en Caja (simple y mixto): se va descontando lo pagado; si el monto recibido es menor que el total NO se puede procesar (botón bloqueado con el restante en $ y Bs), y si es mayor sí se cobra, con alerta modal «Excedente de $x (Bs y): entregar vuelto al cliente» para confirmar antes de procesar.

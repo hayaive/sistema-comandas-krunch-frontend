@@ -261,6 +261,9 @@ export function Mesero({
       <div className="hero">
         {editando ? (
           <div>
+            <button type="button" className="volver-btn" onClick={() => onTerminar?.(null)}>
+              ← Volver
+            </button>
             <h2>Editar el pedido #{editando.numeroDia}</h2>
             <p>Ajusta la comanda y guarda los cambios{editando.estado === 'cocina' ? ': cocina recibe la versión corregida.' : '.'}</p>
           </div>

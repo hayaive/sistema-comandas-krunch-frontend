@@ -265,3 +265,14 @@ body { margin: 0; background: #fff6e9; }
 .krunch .vuelto-acciones { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; }
 .krunch .vuelto-acciones .cobrar { width: 100%; padding: 12px 14px; white-space: normal; }
 .krunch .cobrar:disabled { opacity: .4; box-shadow: none; cursor: default; }
+
+/* Botón regresar (Elis 2026-12-14): salida visible en pantallas de un
+   paso adentro; tocar fuera del velo no cuenta como salida. */
+.krunch .volver-btn {
+  display: inline-flex; align-items: center; gap: 6px; margin-bottom: 10px;
+  background: #fffdf8; border: 1.5px solid var(--line); color: var(--ink);
+  border-radius: 999px; padding: 10px 18px; font: inherit; font-weight: 800;
+  cursor: pointer; min-height: 44px;
+}
+.krunch .volver-btn:hover:not(:disabled) { background: #fff1e6; }
+.krunch .hero .volver-btn { margin-bottom: 12px; }

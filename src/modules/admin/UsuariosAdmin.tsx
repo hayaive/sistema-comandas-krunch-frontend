@@ -184,7 +184,8 @@ export function UsuariosAdmin() {
           </div>
 
           {form && (
-            <div className="cardbox fill side-form">
+            <div className="veil on" onClick={(e) => e.target === e.currentTarget && setForm(null)}>
+            <div className="cardbox fill side-form" role="dialog" aria-modal="true" style={{ width: 'min(520px,100%)', maxHeight: '92dvh', overflowY: 'auto' }}>
               <h3>
                 {form.id ? `Editar «${form.nombre || form.username}»` : 'Nuevo usuario'}
                 <button type="button" className="uperm-btn x-close" onClick={() => setForm(null)} aria-label="Cerrar formulario">
@@ -250,6 +251,7 @@ export function UsuariosAdmin() {
                     : 'Los permisos vienen del rol: ajústalos en «Roles y permisos».'}
                 </p>
               </div>
+            </div>
             </div>
           )}
         </div>
