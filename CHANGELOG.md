@@ -4,6 +4,11 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) · Versiona
 Para publicar una versión: `npm version patch|minor|major --no-git-tag-version` y añade su entrada aquí.
 La versión de `package.json` se muestra en el footer y en la pantalla de acceso.
 
+## [2.19.3] - 2026-12-14
+### Corregido
+- Pago mixto en móvil: el apartado se salía de pantalla y cortaba textos, campos y el botón Cobrar (reporte de Elis). Ahora las filas método+monto viven dentro de la tarjeta a 360–390 px, sin desborde.
+- Pago mixto por moneda del método: si el método es en bolívares (Efectivo Bs, Pago Móvil, Punto…) el campo pide «Monto Bs» y se escribe en bolívares, con el equivalente en $ en vivo; si es en dólares, «Monto $» con equivalente en Bs. La suma convierte con la tasa vigente (ajuste de 1 centavo por redondeo) y el faltante se muestra en $ y Bs. En el cobro simple, el botón muestra el total en la moneda del método elegido.
+
 ## [2.19.2] - 2026-12-14
 ### Corregido
 - Editar/Nuevo plato en móvil: el selector de moneda ocupaba todo el ancho y el campo de precio quedaba fuera de la tarjeta, sin dónde escribir el precio (reporte de Elis). Ahora moneda compacta + precio visible y editable, con equivalente en vivo.

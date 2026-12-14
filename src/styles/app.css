@@ -180,14 +180,24 @@ body { margin: 0; background: #fff6e9; }
 .krunch .uperm-btn.peligro { color: #c22f1d; border-color: #eec5bd; }
 .krunch .uperm-btn.peligro:hover:not(:disabled) { background: #fdf0ee; }
 
-.krunch .mixto { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
-.krunch .mixto-fila { display: flex; gap: 8px; align-items: center; }
+/* Pago mixto (Elis 2026-12-14): filas dentro de la tarjeta en móvil,
+   sin desborde; cada monto en la moneda de su método con equivalente. */
+.krunch .veil > div { width: min(420px, 100%); min-width: 0; max-height: 100%; overflow-y: auto; }
+.krunch .mixto { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; width: 100%; min-width: 0; }
+.krunch .mixto-titulo { margin-top: 0; overflow-wrap: break-word; }
+.krunch .mixto-parte { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.krunch .mixto-fila { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) auto; gap: 8px; align-items: center; min-width: 0; }
 .krunch .mixto-fila select, .krunch .mixto-fila input {
-  flex: 1; min-width: 0; background: #fffaf2; border: 1.5px solid var(--line);
-  border-radius: 12px; padding: 9px 11px; font: inherit; font-size: .92rem;
+  width: 100%; min-width: 0; background: #fffaf2; border: 1.5px solid var(--line);
+  border-radius: 12px; padding: 11px; font: inherit; font-size: 16px; color: var(--ink);
 }
-.krunch .mixto-ok { font-weight: 800; color: #1e7d46; }
-.krunch .mixto-falta { font-weight: 800; color: #c22f1d; }
+.krunch .mixto-equiv { align-self: flex-end; color: #fff; font-weight: 700; font-size: .85rem; padding-right: 4px; }
+.krunch .mixto-resumen { grid-template-columns: auto minmax(0, 1fr); }
+.krunch .mixto-resumen .mixto-ok, .krunch .mixto-resumen .mixto-falta { text-align: right; overflow-wrap: break-word; }
+.krunch .mixto-acciones { grid-template-columns: auto minmax(0, 1fr); }
+.krunch .mixto-acciones .cobrar { width: 100%; padding: 12px 14px; white-space: normal; }
+.krunch .mixto-ok { font-weight: 800; color: #7ee2a8; }
+.krunch .mixto-falta { font-weight: 800; color: #ffb4a2; }
 
 /* ---------- Diálogo «¡Actualización disponible!» ---------- */
 .krunch .actualizar-veil { z-index: 120; }

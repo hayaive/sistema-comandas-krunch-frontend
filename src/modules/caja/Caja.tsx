@@ -4,7 +4,7 @@ import { cobrarMixto, cobrarPedido, marcarListo, tienePermiso } from '../../data
 import type { Pedido, Usuario } from '../../data/types'
 import { AnularModal } from '../../components/AnularModal'
 import { Mesero } from '../mesero/Mesero'
-import { fmtBs, fmtBsDe, fmtUsd, hora } from '../../lib/format'
+import { aUsd, fmtBs, fmtBsDe, fmtUsd, hora } from '../../lib/format'
 import { usePrint } from '../../components/print'
 import { CobroPrint, ComandaPrint, TicketCard } from '../../components/Tickets'
 import { useAccion, useToast } from '../../components/Toast'
@@ -248,7 +248,7 @@ export function Caja({ usuario }: { usuario: Usuario }) {
                           setACobrar(null)
                         }}
                       >
-                        {ocupado ? 'Cobrando…' : `Cobrar ${fmtUsd(aCobrar.totalUsd)}`}
+                        {ocupado ? 'Cobrando…' : `Cobrar ${elegido?.moneda === 'bs' ? fmtBsDe(aCobrar.totalUsd, db.config.tasaBcv) : fmtUsd(aCobrar.totalUsd)}`}
                       </button>
                       <button
                         type="button"
@@ -273,6 +273,7 @@ export function Caja({ usuario }: { usuario: Usuario }) {
             ) : (
               <PagoMixto
                 total={aCobrar.totalUsd}
+                tasa={db.config.tasaBcv}
                 metodos={db.metodos.filter((m) => m.activo)}
                 partes={mixto}
                 setPartes={setMixto}
@@ -339,10 +340,12 @@ export function Caja({ usuario }: { usuario: Usuario }) {
   )
 }
 
-/** Pago mixto: partes por método en $ que deben sumar el total exacto.
-    La última fila se completa sola con el restante si se deja vacía. */
+/** Pago mixto: cada parte se escribe en la moneda de su método
+    (Bs si el método es en bolívares, $ si es en dólares) y se convierte
+    a $ con la tasa vigente para sumar el total exacto que valida la API. */
 function PagoMixto({
   total,
+  tasa,
   metodos,
   partes,
   setPartes,
@@ -351,6 +354,7 @@ function PagoMixto({
   onCobrar,
 }: {
   total: number
+  tasa: number
   metodos: { id: string; nombre: string; moneda: 'usd' | 'bs' }[]
   partes: { metodoId: string; monto: string }[]
   setPartes: (p: { metodoId: string; monto: string }[]) => void
@@ -359,53 +363,85 @@ function PagoMixto({
   onCobrar: (partes: { metodoId: string; montoUsd: number }[]) => void
 }) {
   const num = (v: string) => Math.round(Number(v.replace(',', '.')) * 100) / 100 || 0
-  const suma = Math.round(partes.reduce((a, p) => a + num(p.monto), 0) * 100) / 100
+  const metodoDe = (id: string) => metodos.find((m) => m.id === id)
+  const usdDe = (p: { metodoId: string; monto: string }) =>
+    metodoDe(p.metodoId)?.moneda === 'bs' ? aUsd(num(p.monto), tasa) : num(p.monto)
+  const suma = Math.round(partes.reduce((a, p) => a + usdDe(p), 0) * 100) / 100
   const restante = Math.round((total - suma) * 100) / 100
+  // Al convertir Bs→$ puede faltar/sobrar 1 centavo por redondeo: se acepta
+  // y se ajusta la última parte para que la API reciba la suma exacta.
   const listo =
     partes.length >= 2 &&
     partes.every((p) => p.metodoId && num(p.monto) > 0) &&
-    restante === 0
+    Math.abs(restante) <= 0.01
+  const enviar = () => {
+    const lista = partes.map((p) => ({ metodoId: p.metodoId, montoUsd: usdDe(p) }))
+    if (restante !== 0 && lista.length) {
+      const ult = lista[lista.length - 1]
+      ult.montoUsd = Math.round((ult.montoUsd + restante) * 100) / 100
+    }
+    onCobrar(lista)
+  }
   return (
     <div className="mixto">
-      <p className="under" style={{ marginTop: 0 }}>
-        Pago mixto de {fmtUsd(total)}: reparte el monto entre métodos.
+      <p className="under mixto-titulo">
+        Pago mixto de {fmtUsd(total)} ({fmtBsDe(total, tasa)}): reparte el monto entre métodos,
+        cada uno en su moneda.
       </p>
-      {partes.map((p, i) => (
-        <div className="mixto-fila" key={i}>
-          <select
-            value={p.metodoId}
-            onChange={(e) =>
-              setPartes(partes.map((x, j) => (j === i ? { ...x, metodoId: e.target.value } : x)))
-            }
-          >
-            {metodos.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.nombre}
-              </option>
-            ))}
-          </select>
-          <input
-            type="text"
-            inputMode="decimal"
-            pattern="[0-9]*[.,]?[0-9]*"
-            placeholder="Monto $"
-            value={p.monto}
-            onChange={(e) =>
-              setPartes(partes.map((x, j) => (j === i ? { ...x, monto: e.target.value } : x)))
-            }
-          />
-          {partes.length > 2 && (
-            <button
-              type="button"
-              className="uperm-btn peligro"
-              onClick={() => setPartes(partes.filter((_, j) => j !== i))}
-            >
-              Quitar
-            </button>
-          )}
-        </div>
-      ))}
-      <div className="mixto-fila">
+      {partes.map((p, i) => {
+        const m = metodoDe(p.metodoId)
+        const enBs = m?.moneda === 'bs'
+        const valor = num(p.monto)
+        return (
+          <div className="mixto-parte" key={i}>
+            <div className="mixto-fila">
+              <select
+                value={p.metodoId}
+                aria-label="Método de pago"
+                onChange={(e) =>
+                  setPartes(
+                    partes.map((x, j) =>
+                      j === i ? { metodoId: e.target.value, monto: '' } : x,
+                    ),
+                  )
+                }
+              >
+                {metodos.map((mm) => (
+                  <option key={mm.id} value={mm.id}>
+                    {mm.nombre}
+                  </option>
+                ))}
+              </select>
+              <input
+                type="text"
+                inputMode="decimal"
+                pattern="[0-9]*[.,]?[0-9]*"
+                placeholder={enBs ? 'Monto Bs' : 'Monto $'}
+                aria-label={enBs ? 'Monto en bolívares' : 'Monto en dólares'}
+                value={p.monto}
+                onChange={(e) =>
+                  setPartes(partes.map((x, j) => (j === i ? { ...x, monto: e.target.value } : x)))
+                }
+              />
+              {partes.length > 2 && (
+                <button
+                  type="button"
+                  className="uperm-btn peligro"
+                  onClick={() => setPartes(partes.filter((_, j) => j !== i))}
+                >
+                  Quitar
+                </button>
+              )}
+            </div>
+            {valor > 0 && (
+              <span className="mixto-equiv">
+                {enBs ? `≈ ${fmtUsd(aUsd(valor, tasa))}` : `≈ ${fmtBsDe(valor, tasa)}`}
+              </span>
+            )}
+          </div>
+        )
+      })}
+      <div className="mixto-fila mixto-resumen">
         <button
           type="button"
           className="uperm-btn"
@@ -414,26 +450,25 @@ function PagoMixto({
         >
           + Otro método
         </button>
-        <span className={restante === 0 ? 'mixto-ok' : 'mixto-falta'}>
+        <span className={Math.abs(restante) <= 0.01 ? 'mixto-ok' : 'mixto-falta'}>
           {restante === 0
             ? 'Suma exacta ✓'
-            : restante > 0
-              ? `Faltan ${fmtUsd(restante)}`
-              : `Sobran ${fmtUsd(-restante)}`}
+            : Math.abs(restante) <= 0.01
+              ? 'Suma exacta ✓ (ajuste de 1 centavo por conversión)'
+              : restante > 0
+                ? `Faltan ${fmtUsd(restante)} (${fmtBsDe(restante, tasa)})`
+                : `Sobran ${fmtUsd(-restante)} (${fmtBsDe(-restante, tasa)})`}
         </span>
       </div>
-      <div className="mixto-fila">
+      <div className="mixto-fila mixto-acciones">
         <button type="button" className="uperm-btn" disabled={ocupado} onClick={onVolver}>
           Volver
         </button>
         <button
           type="button"
           className="cobrar"
-          style={{ flex: 1, padding: '11px 18px' }}
           disabled={ocupado || !listo}
-          onClick={() =>
-            onCobrar(partes.map((p) => ({ metodoId: p.metodoId, montoUsd: num(p.monto) })))
-          }
+          onClick={enviar}
         >
           {ocupado ? 'Cobrando…' : `Cobrar ${fmtUsd(total)} mixto`}
         </button>
