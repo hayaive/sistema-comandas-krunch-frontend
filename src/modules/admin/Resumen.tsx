@@ -2,20 +2,23 @@ import { useMemo, useState } from 'react'
 import { useDb } from '../../data/store'
 import { tienePermiso } from '../../data/actions'
 import type { Pedido, Usuario } from '../../data/types'
-import { fmtBs, fmtUsd, hora } from '../../lib/format'
+import { fechaHora, fmtBs, fmtUsd } from '../../lib/format'
 import { AnularModal } from '../../components/AnularModal'
 import { SubTabs } from '../../components/SubTabs'
 
 /* ADMIN · Resumen (§6.6): SOLO cifras, en sub-pestañas — Ventas del día ·
-   Cobros · Pedidos y anulaciones · Historial de cierres. La tasa BCV, la TV y los
-   métodos de pago viven en sus propias pestañas (TasaBcv, PantallaTv,
-   MetodosPago) desde la corrección de Elis del 2026-12-09. */
+   Cobros · Pedidos y anulaciones, con filtros de búsqueda (Elis 2026-12-14).
+   El Historial de cierres vive en el módulo Cierre del día. */
 export function Resumen({ usuario }: { usuario: Usuario }) {
   const db = useDb()
   const puedeCifras = tienePermiso(usuario, 'cifras')
 
   const [aAnular, setAAnular] = useState<Pedido | null>(null)
-  const [vista, setVista] = useState<'ventas' | 'cobros' | 'anulaciones' | 'cierres'>('ventas')
+  const [vista, setVista] = useState<'ventas' | 'cobros' | 'anulaciones'>('ventas')
+  const [buscaCobro, setBuscaCobro] = useState('')
+  const [metodoFiltro, setMetodoFiltro] = useState('')
+  const [buscaPedido, setBuscaPedido] = useState('')
+  const [estadoFiltro, setEstadoFiltro] = useState('')
 
   // La API devuelve pedidos y cobros de la jornada abierta (con `cifras`, todos los pedidos).
   const pagosHoy = db.pagos
@@ -36,6 +39,18 @@ export function Resumen({ usuario }: { usuario: Usuario }) {
     return [...map.entries()].map(([metodo, v]) => ({ metodo, ...v }))
   }, [pagosHoy])
   const maxMetodo = Math.max(1, ...desglose.map((d) => d.montoUsd))
+  const metodos = [...new Set(pagosHoy.map((p) => p.metodoNombre))]
+  const cobrosFiltrados = pagosHoy.filter((pg) => {
+    const ped = db.pedidos.find((p) => p.id === pg.pedidoId)
+    const q = buscaCobro.trim().toLowerCase()
+    const texto = `#${pg.numero} #${pg.numeroDia} ${ped?.referencia ?? ''} ${pg.metodoNombre} ${pg.cobradoPor}`.toLowerCase()
+    return (!q || texto.includes(q)) && (!metodoFiltro || pg.metodoNombre === metodoFiltro)
+  })
+  const pedidosFiltrados = pedidosHoy.filter((p) => {
+    const q = buscaPedido.trim().toLowerCase()
+    const texto = `#${p.numeroDia} ${p.referencia} ${p.tomadoPorNombre} ${p.items.map((i) => i.nombrePlato).join(' ')}`.toLowerCase()
+    return (!q || texto.includes(q)) && (!estadoFiltro || p.estado === estadoFiltro)
+  })
 
   return (
     <>
@@ -49,7 +64,6 @@ export function Resumen({ usuario }: { usuario: Usuario }) {
               { id: 'ventas', nombre: 'Ventas del día' },
               { id: 'cobros', nombre: 'Cobros', badge: pagosHoy.length },
               { id: 'anulaciones', nombre: 'Pedidos y anulaciones', badge: pedidosHoy.length },
-              { id: 'cierres', nombre: 'Historial de cierres', badge: db.cierres.length },
             ]}
           />
 
@@ -124,12 +138,21 @@ export function Resumen({ usuario }: { usuario: Usuario }) {
           {vista === 'cobros' && (
             <div className="cardbox fill panel">
               <h3>Registro de ventas de hoy</h3>
+              <div className="adm-tools">
+                <input type="search" placeholder="Buscar por n.º, cliente, método o quién cobró…" value={buscaCobro} onChange={(e) => setBuscaCobro(e.target.value)} />
+                <select value={metodoFiltro} onChange={(e) => setMetodoFiltro(e.target.value)} aria-label="Filtrar por método">
+                  <option value="">Todos los métodos</option>
+                  {metodos.map((m) => (<option key={m} value={m}>{m}</option>))}
+                </select>
+              </div>
               <div className="box-scroll">
                 <table>
                   <thead>
                     <tr>
-                      <th>Hora</th>
+                      <th>#</th>
+                      <th>Fecha y hora</th>
                       <th>Pedido</th>
+                      <th>Cliente</th>
                       <th>Ítems</th>
                       <th>Método</th>
                       <th>Cobró</th>
@@ -138,12 +161,14 @@ export function Resumen({ usuario }: { usuario: Usuario }) {
                     </tr>
                   </thead>
                   <tbody>
-                    {pagosHoy.map((pg) => {
+                    {cobrosFiltrados.map((pg) => {
                       const ped = db.pedidos.find((p) => p.id === pg.pedidoId)
                       return (
                         <tr key={pg.id}>
-                          <td>{hora(pg.creadoEl)}</td>
+                          <td>#{pg.numero}</td>
+                          <td>{fechaHora(pg.creadoEl)}</td>
                           <td>#{pg.numeroDia}</td>
+                          <td>{ped?.referencia ?? '—'}</td>
                           <td>{ped?.items.reduce((s, i) => s + i.cantidad, 0) ?? 0}</td>
                           <td>
                             <span className="chip">{pg.metodoNombre}</span>
@@ -154,10 +179,10 @@ export function Resumen({ usuario }: { usuario: Usuario }) {
                         </tr>
                       )
                     })}
-                    {pagosHoy.length === 0 && (
+                    {cobrosFiltrados.length === 0 && (
                       <tr>
-                        <td colSpan={7} style={{ color: 'var(--mut)' }}>
-                          Todavía no hay cobros en esta jornada.
+                        <td colSpan={9} style={{ color: 'var(--mut)' }}>
+                          {pagosHoy.length === 0 ? 'Todavía no hay cobros en esta jornada.' : 'Ningún cobro coincide con el filtro.'}
                         </td>
                       </tr>
                     )}
@@ -170,12 +195,23 @@ export function Resumen({ usuario }: { usuario: Usuario }) {
           {vista === 'anulaciones' && (
             <div className="cardbox fill panel">
               <h3>Pedidos de hoy (y anulaciones)</h3>
+              <div className="adm-tools">
+                <input type="search" placeholder="Buscar por n.º, cliente, plato o quién lo tomó…" value={buscaPedido} onChange={(e) => setBuscaPedido(e.target.value)} />
+                <select value={estadoFiltro} onChange={(e) => setEstadoFiltro(e.target.value)} aria-label="Filtrar por estado">
+                  <option value="">Todos los estados</option>
+                  <option value="cocina">En cocina</option>
+                  <option value="cobrar">Por cobrar</option>
+                  <option value="pagado">Pagado</option>
+                  <option value="anulado">Anulado</option>
+                </select>
+              </div>
               <div className="box-scroll">
                 <table>
                   <thead>
                     <tr>
                       <th>#</th>
-                      <th>Hora</th>
+                      <th>Fecha y hora</th>
+                      <th>Cliente</th>
                       <th>Tomó</th>
                       <th>Estado</th>
                       <th className="r">Total</th>
@@ -183,10 +219,11 @@ export function Resumen({ usuario }: { usuario: Usuario }) {
                     </tr>
                   </thead>
                   <tbody>
-                    {pedidosHoy.map((p) => (
+                    {pedidosFiltrados.map((p) => (
                       <tr key={p.id}>
                         <td>#{p.numeroDia}</td>
-                        <td>{hora(p.creadoEl)}</td>
+                        <td>{fechaHora(p.creadoEl)}</td>
+                        <td>{p.referencia}</td>
                         <td>{p.tomadoPorNombre}</td>
                         <td>
                           {p.estado === 'anulado' ? (
@@ -209,10 +246,10 @@ export function Resumen({ usuario }: { usuario: Usuario }) {
                         </td>
                       </tr>
                     ))}
-                    {pedidosHoy.length === 0 && (
+                    {pedidosFiltrados.length === 0 && (
                       <tr>
-                        <td colSpan={6} style={{ color: 'var(--mut)' }}>
-                          Sin pedidos en esta jornada.
+                        <td colSpan={7} style={{ color: 'var(--mut)' }}>
+                          {pedidosHoy.length === 0 ? 'Sin pedidos en esta jornada.' : 'Ningún pedido coincide con el filtro.'}
                         </td>
                       </tr>
                     )}
@@ -225,47 +262,6 @@ export function Resumen({ usuario }: { usuario: Usuario }) {
             </div>
           )}
 
-          {vista === 'cierres' && (
-            <div className="cardbox fill panel">
-              <h3>Historial de días cerrados</h3>
-              <div className="box-scroll">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Fecha</th>
-                      <th className="r">Total</th>
-                      <th className="r">Pedidos</th>
-                      <th className="r">Ticket prom.</th>
-                      <th>Cerró</th>
-                      <th>Por método</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {db.cierres.map((c) => (
-                      <tr key={c.id}>
-                        <td>{c.fecha}</td>
-                        <td className="r">
-                          <b>{fmtUsd(c.totalUsd)}</b>
-                        </td>
-                        <td className="r">{c.numPedidos}</td>
-                        <td className="r">{fmtUsd(c.ticketPromedio)}</td>
-                        <td>{c.cerradoPor}</td>
-                        <td>{c.desgloseMetodos.map((d) => `${d.metodo}: ${fmtUsd(d.montoUsd)}`).join(' · ')}</td>
-                      </tr>
-                    ))}
-                    {db.cierres.length === 0 && (
-                      <tr>
-                        <td colSpan={6} style={{ color: 'var(--mut)' }}>
-                          Aún no se ha cerrado ningún día.
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
-              <p className="cfg-note">Los días cerrados se consultan, no se editan (§7.6).</p>
-            </div>
-          )}
         </>
       )}
 

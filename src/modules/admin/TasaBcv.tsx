@@ -91,6 +91,7 @@ export function TasaBcv({ usuario }: { usuario: Usuario }) {
             <table>
               <thead>
                 <tr>
+                  <th>#</th>
                   <th>Fecha y hora</th>
                   <th className="r">Tasa anterior</th>
                   <th className="r">Tasa nueva</th>
@@ -100,6 +101,7 @@ export function TasaBcv({ usuario }: { usuario: Usuario }) {
               <tbody>
                 {db.tasaHistorial.map((h) => (
                   <tr key={h.id}>
+                    <td>#{h.numero}</td>
                     <td>{fechaHora(h.creadoEl)}</td>
                     <td className="r">
                       {h.tasaAnterior === null ? '—' : h.tasaAnterior.toLocaleString('es-VE', { minimumFractionDigits: 2 })}
@@ -114,7 +116,7 @@ export function TasaBcv({ usuario }: { usuario: Usuario }) {
                 ))}
                 {db.tasaHistorial.length === 0 && (
                   <tr>
-                    <td colSpan={4} style={{ color: 'var(--mut)' }}>
+                    <td colSpan={5} style={{ color: 'var(--mut)' }}>
                       Sin cambios registrados todavía.
                     </td>
                   </tr>
