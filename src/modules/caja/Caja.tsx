@@ -228,6 +228,18 @@ export function Caja({ usuario }: { usuario: Usuario }) {
       {aCobrar && (
         <div className="veil on" onClick={(e) => e.target === e.currentTarget && setACobrar(null)}>
           <div>
+            <button
+              type="button"
+              className="volver-btn"
+              disabled={ocupado}
+              onClick={() => {
+                setMixto(null)
+                setRecibido(null)
+                setACobrar(null)
+              }}
+            >
+              ← Volver a por cobrar
+            </button>
             <TicketCard pedido={aCobrar} />
             {!mixto ? (
               <>
