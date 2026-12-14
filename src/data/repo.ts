@@ -84,6 +84,7 @@ export interface PagoApi {
   montoUsd: number
   montoBs: number | null
   vueltoUsd?: number | null
+  vueltoBs?: number | null
   tasaBcv: number
   cobradoPor: Ref
   creadoEl: string
@@ -98,6 +99,7 @@ export const aPago = (p: PagoApi): Pago => ({
   montoUsd: p.montoUsd,
   montoBs: p.montoBs,
   vueltoUsd: p.vueltoUsd ?? null,
+  vueltoBs: p.vueltoBs ?? null,
   tasaBcv: p.tasaBcv,
   cobradoPor: nombreDe(p.cobradoPor) ?? '',
   creadoEl: p.creadoEl,

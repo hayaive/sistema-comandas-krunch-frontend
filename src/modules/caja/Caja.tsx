@@ -48,7 +48,7 @@ export function Caja({ usuario }: { usuario: Usuario }) {
   const [aCobrar, setACobrar] = useState<Pedido | null>(null)
   const [aEditar, setAEditar] = useState<Pedido | null>(null)
   const [aAnular, setAAnular] = useState<Pedido | null>(null)
-  const [cobradoOk, setCobradoOk] = useState<{ pedido: Pedido; metodo: string; montoBs: number | null; tasa: number; vueltoUsd: number | null } | null>(null)
+  const [cobradoOk, setCobradoOk] = useState<{ pedido: Pedido; metodo: string; montoBs: number | null; tasa: number; vueltoUsd: number | null; vueltoBs: number | null } | null>(null)
   const [mixto, setMixto] = useState<{ metodoId: string; monto: string }[] | null>(null)
   const [metodoSel, setMetodoSel] = useState('')
   // Monto recibido en el cobro simple (en la moneda del método); null = precargado con el total.
@@ -256,6 +256,7 @@ export function Caja({ usuario }: { usuario: Usuario }) {
                       montoBs: r[0].montoBs,
                       tasa: r[0].tasaBcv,
                       vueltoUsd: r[0].vueltoUsd,
+                      vueltoBs: r[0].vueltoBs,
                     })
                     setACobrar(null)
                   }
@@ -356,12 +357,14 @@ export function Caja({ usuario }: { usuario: Usuario }) {
                     if (!r?.length) return
                     const bs = r.reduce((a, x) => a + (x.montoBs ?? 0), 0)
                     const vuelto = r.reduce((a, x) => a + (x.vueltoUsd ?? 0), 0)
+                    const vueltoBs = r.reduce((a, x) => a + (x.vueltoBs ?? 0), 0)
                     setCobradoOk({
                       pedido,
                       metodo: `Pago mixto (${r.map((x) => `${x.metodoNombre} ${fmtUsd(x.montoUsd)}`).join(' + ')})`,
                       montoBs: bs > 0 ? bs : null,
                       tasa: r[0].tasaBcv,
                       vueltoUsd: vuelto > 0 ? redondea(vuelto) : null,
+                      vueltoBs: vueltoBs > 0 ? redondea(vueltoBs) : null,
                     })
                     setMixto(null)
                     setACobrar(null)
@@ -421,7 +424,7 @@ export function Caja({ usuario }: { usuario: Usuario }) {
               {cobradoOk.vueltoUsd !== null && cobradoOk.vueltoUsd > 0 && (
                 <>
                   <br />
-                  Vuelto entregado: {fmtUsd(cobradoOk.vueltoUsd)} ({fmtBsDe(cobradoOk.vueltoUsd, cobradoOk.tasa)})
+                  Vuelto entregado: {fmtUsd(cobradoOk.vueltoUsd)} ({cobradoOk.vueltoBs !== null ? fmtBs(cobradoOk.vueltoBs) : fmtBsDe(cobradoOk.vueltoUsd, cobradoOk.tasa)})
                 </>
               )}
             </p>

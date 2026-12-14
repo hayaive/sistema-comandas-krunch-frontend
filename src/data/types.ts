@@ -109,6 +109,8 @@ export interface Pago {
   montoBs: number | null
   /** Vuelto entregado al cliente cuando se recibió de más (Elis 2026-12-14); null si no hubo o la API aún no lo trae. */
   vueltoUsd: number | null
+  /** El mismo vuelto en bolívares a la tasa del cobro (viene en la última parte). */
+  vueltoBs: number | null
   /** Tasa BCV usada en ESE cobro: nunca se recalcula (§7.2, §7.9). */
   tasaBcv: number
   cobradoPor: string
