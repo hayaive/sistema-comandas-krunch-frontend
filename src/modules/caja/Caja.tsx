@@ -85,11 +85,18 @@ export function Caja({ usuario }: { usuario: Usuario }) {
   return (
     <section className="view on">
       <div className="subnav">
-        {visibles.map((s) => (
-          <button key={s.id} className={activa === s.id ? 'on' : ''} onClick={() => setSub(s.id)}>
-            {s.nombre}
-          </button>
-        ))}
+        {visibles.map((s) => {
+          // Conteo flotante en cada pestaña (Elis 2026-12-14): sin él, el
+          // badge de Caja en la barra inferior obligaba a adivinar dónde
+          // estaba el pendiente. La suma de ambos = badge de la tabbar.
+          const conteo = s.id === 'cocina' ? enCocina.length : porCobrar.length
+          return (
+            <button key={s.id} className={activa === s.id ? 'on' : ''} onClick={() => setSub(s.id)}>
+              {s.nombre}
+              {conteo > 0 && <span className="bdg">{conteo}</span>}
+            </button>
+          )
+        })}
       </div>
 
       {activa === 'cocina' && (
