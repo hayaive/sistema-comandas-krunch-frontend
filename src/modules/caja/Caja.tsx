@@ -532,6 +532,20 @@ function PagoMixto({
         const m = metodoDe(p.metodoId)
         const enBs = m?.moneda === 'bs'
         const valor = num(p.monto)
+        // «Pagar el resto» (Elis 2026-12-14): lo que falta sin contar esta
+        // fila, para autocompletarla y dejar la suma exacta.
+        const faltaSinEsta = redondea(total - (suma - usdDe(p)))
+        const pagarElResto = () => {
+          let monto: number
+          if (enBs) {
+            monto = aBs(faltaSinEsta, tasa)
+            // Que al convertir de vuelta no falte ni un centavo.
+            while (aUsd(monto, tasa) < faltaSinEsta) monto = redondea(monto + 0.01)
+          } else {
+            monto = faltaSinEsta
+          }
+          setPartes(partes.map((x, j) => (j === i ? { ...x, monto: fmtInput(monto) } : x)))
+        }
         return (
           <div className="mixto-parte" key={i}>
             <div className="mixto-fila">
@@ -573,11 +587,18 @@ function PagoMixto({
                 </button>
               )}
             </div>
-            {valor > 0 && (
-              <span className="mixto-equiv">
-                {enBs ? `≈ ${fmtUsd(aUsd(valor, tasa))}` : `≈ ${fmtBsDe(valor, tasa)}`}
-              </span>
-            )}
+            <div className="mixto-pie">
+              {faltaSinEsta > 0 && (
+                <button type="button" className="mixto-resto" onClick={pagarElResto}>
+                  Pagar el resto ({enBs ? fmtBsDe(faltaSinEsta, tasa) : fmtUsd(faltaSinEsta)})
+                </button>
+              )}
+              {valor > 0 && (
+                <span className="mixto-equiv">
+                  {enBs ? `≈ ${fmtUsd(aUsd(valor, tasa))}` : `≈ ${fmtBsDe(valor, tasa)}`}
+                </span>
+              )}
+            </div>
           </div>
         )
       })}
