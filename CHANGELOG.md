@@ -1,5 +1,9 @@
 # Changelog
 
+## v2.20.3 — 2026-12-14
+
+- **Conteo en las pestañas de Caja**: «En cocina» y «Por cobrar» muestran su numerito flotante naranja (mismo estilo del badge de la barra inferior) cuando hay pedidos, también con la pestaña inactiva; en cero se oculta. La suma de ambos coincide con el badge de Caja en la tabbar, así nadie adivina dónde está el pendiente.
+
 Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) · Versionado: [SemVer](https://semver.org/lang/es/).
 Para publicar una versión: `npm version patch|minor|major --no-git-tag-version` y añade su entrada aquí.
 La versión de `package.json` se muestra en el footer y en la pantalla de acceso.
