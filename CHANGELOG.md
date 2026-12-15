@@ -1,5 +1,9 @@
 # Changelog
 
+## [2.20.4] - 2026-12-15
+### Añadido
+- Pago mixto: botón «Pagar el resto» bajo cada método (pedido de Elis, recuperado del PR #46 que quedó sin mergear). Autocompleta esa fila con lo que falta para el total, convertido a la moneda del método con la tasa vigente, y deja la suma exacta lista para cobrar. Si ya hay excedente, el botón no aparece.
+
 ## v2.20.3 — 2026-12-14
 
 - **Conteo en las pestañas de Caja**: «En cocina» y «Por cobrar» muestran su numerito flotante naranja (mismo estilo del badge de la barra inferior) cuando hay pedidos, también con la pestaña inactiva; en cero se oculta. La suma de ambos coincide con el badge de Caja en la tabbar, así nadie adivina dónde está el pendiente.

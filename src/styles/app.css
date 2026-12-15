@@ -192,6 +192,14 @@ body { margin: 0; background: #fff6e9; }
   border-radius: 12px; padding: 11px; font: inherit; font-size: 16px; color: var(--ink);
 }
 .krunch .mixto-equiv { align-self: flex-end; color: #fff; font-weight: 700; font-size: .85rem; padding-right: 4px; }
+.krunch .mixto-pie { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.krunch .mixto-pie .mixto-equiv { margin-left: auto; }
+.krunch .mixto-resto {
+  border: 1.5px solid rgba(255,255,255,.55); background: rgba(255,255,255,.14); color: #fff;
+  border-radius: 999px; padding: 6px 12px; font: inherit; font-size: .82rem; font-weight: 800;
+  cursor: pointer; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis;
+}
+.krunch .mixto-resto:active { background: rgba(255,255,255,.3); }
 .krunch .mixto-resumen { grid-template-columns: auto minmax(0, 1fr); }
 .krunch .mixto-resumen .mixto-ok, .krunch .mixto-resumen .mixto-falta { text-align: right; overflow-wrap: break-word; }
 .krunch .mixto-acciones { grid-template-columns: auto minmax(0, 1fr); }
