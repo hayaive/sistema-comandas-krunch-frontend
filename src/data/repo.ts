@@ -11,7 +11,7 @@ import type {
   Cartelera, Categoria, Cierre, DB, MetodoPago, Pago, Pedido, PedidoEstado, Permiso, Plato, Rol,
   TasaHistorial, Usuario,
 } from './types'
-import { api, todas } from '../lib/api'
+import { api, miPerfil, todas } from '../lib/api'
 
 // La base vivía en localStorage hasta v1.2: se limpia la clave vieja al arrancar.
 try {
@@ -286,6 +286,7 @@ export async function refrescar(...recursos: Recurso[]): Promise<void> {
 /** Primera carga tras el login (o al restaurar la sesión). */
 export async function hidratar(usuario: Usuario): Promise<void> {
   perms = new Set(usuario.permisos)
+  firmaPerfil = firmar(usuario)
   await refrescar(...(Object.keys(cargas) as Recurso[]))
   aplicar({ listo: true })
 }
@@ -293,20 +294,72 @@ export async function hidratar(usuario: Usuario): Promise<void> {
 /** Al cerrar sesión: no queda nada del negocio en memoria. */
 export function vaciar(): void {
   perms = new Set()
+  firmaPerfil = ''
   aplicar(vacia())
+}
+
+/* Permisos frescos sin relogin (auditoría 2026-12-20): el sondeo relee
+   /auth/me y, si el rol/permisos cambiaron desde otro equipo, avisa a la
+   app para que la UI se ajuste sola. */
+let alCambiarPermisos: ((u: Usuario) => void) | null = null
+export const onPermisosCambiados = (fn: (u: Usuario) => void) => {
+  alCambiarPermisos = fn
+}
+let firmaPerfil = ''
+const firmar = (u: Usuario) =>
+  JSON.stringify([u.activo, u.nombre, u.rol.id, [...u.permisos].sort()])
+
+async function revisarPermisos(): Promise<boolean> {
+  const u = await miPerfil()
+  const firma = firmar(u)
+  if (firma === firmaPerfil) return false
+  firmaPerfil = firma
+  perms = new Set(u.permisos)
+  alCambiarPermisos?.(u)
+  return true
 }
 
 /** Mantiene al día lo que cambia desde otros equipos. */
 export function iniciarSondeo(): () => void {
-  // ponytail: polling cada 8 s de las listas operativas (pedidos, pagos, tasa). El upgrade es SSE/websocket desde la API.
-  const t = setInterval(() => {
+  // ponytail: polling cada 8 s de lo operativo (pedidos, pagos, tasa) y
+  // cada ~24 s del resto (catálogo, métodos, cartelera, usuarios, config,
+  // cierres y permisos): antes un plato/método cambiado en otro equipo no
+  // aparecía aquí hasta recargar (auditoría 2026-12-20). El upgrade es
+  // SSE/websocket desde la API.
+  let ciclo = 0
+  const sondear = () => {
     if (document.hidden) return
+    ciclo += 1
+    const lento = ciclo % 3 === 0
     const antes = current.tasaVigente?.id
-    void refrescar('pedidos', 'pagos', 'tasa')
-      .then(() => (current.tasaVigente?.id !== antes ? refrescar('tasaHistorial') : undefined))
-      .catch(() => {
-        /* sin conexión: se reintenta en el próximo ciclo */
-      })
-  }, 8000)
-  return () => clearInterval(t)
+    void (async () => {
+      // Primero permisos: si ganaron alguno, sus recursos ya entran en este ciclo.
+      const cambiaron = lento ? await revisarPermisos().catch(() => false) : false
+      if (cambiaron) {
+        await refrescar(...(Object.keys(cargas) as Recurso[]))
+        return
+      }
+      await refrescar(
+        'pedidos',
+        'pagos',
+        'tasa',
+        ...(lento
+          ? (['catalogo', 'metodos', 'config', 'cartelera', 'usuarios', 'cierres'] as Recurso[])
+          : []),
+      )
+      if (current.tasaVigente?.id !== antes) await refrescar('tasaHistorial')
+    })().catch(() => {
+      /* sin conexión: se reintenta en el próximo ciclo */
+    })
+  }
+  const t = setInterval(sondear, 8000)
+  // Al volver a la app (desbloquear el teléfono, cambiar de pestaña): ya.
+  const alVolver = () => {
+    if (!document.hidden) sondear()
+  }
+  document.addEventListener('visibilitychange', alVolver)
+  return () => {
+    clearInterval(t)
+    document.removeEventListener('visibilitychange', alVolver)
+  }
 }

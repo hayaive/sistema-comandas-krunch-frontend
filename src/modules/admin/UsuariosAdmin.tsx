@@ -36,7 +36,7 @@ export function UsuariosAdmin() {
   const [reinicioAbierto, setReinicioAbierto] = useState(false)
   const [textoReinicio, setTextoReinicio] = useState('')
   const [permsRol, setPermsRol] = useState<Permiso[]>([])
-  const [confirmarBorrar, setConfirmarBorrar] = useState<string | null>(null)
+  const [confirmarBorrar, setConfirmarBorrar] = useState<Usuario | null>(null)
 
   const q = busca.trim().toLowerCase()
   const lista = db.usuarios.filter((u) => u.nombre.toLowerCase().includes(q) || u.username.includes(q))
@@ -144,23 +144,9 @@ export function UsuariosAdmin() {
                   <button type="button" className="uperm-btn" onClick={() => abrirEditar(u)}>
                     Editar
                   </button>
-                  {confirmarBorrar === u.id ? (
-                    <button
-                      type="button"
-                      className="uperm-btn peligro"
-                      disabled={ocupado}
-                      onClick={() => {
-                        setConfirmarBorrar(null)
-                        void run(() => borrarUsuario(u.id), `Usuario «${u.nombre}» eliminado`)
-                      }}
-                    >
-                      Confirmar eliminar
-                    </button>
-                  ) : (
-                    <button type="button" className="uperm-btn" onClick={() => setConfirmarBorrar(u.id)}>
-                      Eliminar
-                    </button>
-                  )}
+                  <button type="button" className="uperm-btn" onClick={() => setConfirmarBorrar(u)}>
+                    Eliminar
+                  </button>
                   <label className="sw" title={u.activo ? 'Activo' : 'Desactivado'}>
                     <input
                       type="checkbox"
@@ -418,6 +404,50 @@ export function UsuariosAdmin() {
           </div>
         )}
       </div>
+
+      {/* Confirmación LEJOS del primer clic (auditoría 2026-12-20): antes el
+          «Confirmar eliminar» aparecía en el mismo sitio del botón Eliminar
+          y un doble clic borraba sin leer. */}
+      {confirmarBorrar && (
+        <div
+          className="veil on vuelto-veil"
+          role="alertdialog"
+          aria-modal="true"
+          aria-label={`Eliminar a ${confirmarBorrar.nombre}`}
+          onClick={(e) => e.target === e.currentTarget && setConfirmarBorrar(null)}
+        >
+          <div className="vuelto-dialogo">
+            <h3>¿Eliminar a {confirmarBorrar.nombre}?</h3>
+            <p>
+              Usuario @{confirmarBorrar.username} · {confirmarBorrar.rol.nombre}. Si ya firmó pedidos o
+              cobros, la API no lo elimina: en ese caso desactívalo con el interruptor.
+            </p>
+            <div className="vuelto-acciones">
+              <button
+                type="button"
+                className="uperm-btn"
+                disabled={ocupado}
+                onClick={() => setConfirmarBorrar(null)}
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                className="cobrar"
+                style={{ background: '#c22f1d' }}
+                disabled={ocupado}
+                onClick={() => {
+                  const u = confirmarBorrar
+                  setConfirmarBorrar(null)
+                  void run(() => borrarUsuario(u.id), `Usuario «${u.nombre}» eliminado`)
+                }}
+              >
+                Sí, eliminar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   )
 }

@@ -3,7 +3,7 @@ import { api, mensajeError } from '../../lib/api'
 import { useDb } from '../../data/store'
 import { tienePermiso } from '../../data/actions'
 import type { Pedido, Usuario } from '../../data/types'
-import { fechaHora, fmtBs, fmtPrecio, fmtUsd } from '../../lib/format'
+import { fechaHora, fmtBs, fmtPrecio, fmtUsd, resumenNeto } from '../../lib/format'
 import { AnularModal } from '../../components/AnularModal'
 import { SubTabs } from '../../components/SubTabs'
 
@@ -28,7 +28,7 @@ interface VentaHistorial {
   tomadoPor: { nombre: string }
   anuladoPor: { nombre: string } | null
   items: { nombrePlato: string; moneda?: 'usd' | 'bs'; precio?: number; precioUsd: number; precioBs?: number | null; cantidad: number }[]
-  pagos: { numero: number; metodo: string; montoUsd: number; montoBs: number | null; tasaBcv: number | null; cobradoPor: string; creadoEl: string }[]
+  pagos: { numero: number; metodo: string; montoUsd: number; montoBs: number | null; vueltoUsd?: number | null; vueltoBs?: number | null; tasaBcv: number | null; cobradoPor: string; creadoEl: string }[]
 }
 
 const diaCaracas = (offsetDias = 0) => {
@@ -46,6 +46,7 @@ export function Resumen({ usuario }: { usuario: Usuario }) {
   const [busca, setBusca] = useState('')
   const [estadoFiltro, setEstadoFiltro] = useState('')
   const [ventas, setVentas] = useState<VentaHistorial[]>([])
+  const [truncado, setTruncado] = useState<string | null>(null)
   const [cargando, setCargando] = useState(false)
   const [errorHist, setErrorHist] = useState('')
   const [abierta, setAbierta] = useState<string | null>(null)
@@ -59,8 +60,28 @@ export function Resumen({ usuario }: { usuario: Usuario }) {
     const h = new Date(`${hasta}T00:00:00-04:00`)
     h.setDate(h.getDate() + 1)
     api
-      .get<VentaHistorial[]>(`/ventas/historial?desde=${encodeURIComponent(d)}&hasta=${encodeURIComponent(h.toISOString())}`)
-      .then((v) => { if (vivo) setVentas(v) })
+      .getConMeta<VentaHistorial[] | { ventas: VentaHistorial[]; truncado?: boolean; total?: number }>(
+        `/ventas/historial?desde=${encodeURIComponent(d)}&hasta=${encodeURIComponent(h.toISOString())}`,
+      )
+      .then(({ data, metadata }) => {
+        if (!vivo) return
+        // Compatible con la API actual (arreglo pelado, corte silencioso a
+        // 1.000) y con una que avise el truncado en data o metadata.
+        const lista = Array.isArray(data) ? data : (data.ventas ?? [])
+        const totalReal =
+          (!Array.isArray(data) && typeof data.total === 'number' ? data.total : null) ??
+          (typeof metadata?.total === 'number' ? metadata.total : null)
+        const avisoApi =
+          (!Array.isArray(data) && data.truncado === true) || metadata?.truncado === true
+        setVentas(lista)
+        setTruncado(
+          avisoApi || (totalReal !== null && totalReal > lista.length)
+            ? `Histórico truncado: se muestran ${lista.length}${totalReal !== null ? ` de ${totalReal}` : ''} ventas del rango. Acota las fechas para ver el resto.`
+            : lista.length >= 1000
+              ? 'Se muestran 1.000 ventas (el límite del histórico): puede haber más en este rango. Acota las fechas para verlas todas.'
+              : null,
+        )
+      })
       .catch((e) => { if (vivo) setErrorHist(mensajeError(e)) })
       .finally(() => { if (vivo) setCargando(false) })
     return () => { vivo = false }
@@ -78,21 +99,16 @@ export function Resumen({ usuario }: { usuario: Usuario }) {
   // La API devuelve pedidos y cobros de la jornada abierta (con `cifras`, todos los pedidos).
   const pagosHoy = db.pagos
   const pedidosHoy = db.pedidos
-  const vendidoHoy = pagosHoy.reduce((s, p) => s + p.montoUsd, 0)
+  // NETO (recibido − vuelto), igual que el cierre de la API: sumar bruto
+  // inflaba el vendido con el excedente devuelto (hallazgo 1). El ticket
+  // promedio va por PEDIDO único, no por parte de pago.
+  const neto = useMemo(() => resumenNeto(pagosHoy), [pagosHoy])
+  const vendidoHoy = neto.totalUsd
   const enCocina = pedidosHoy.filter((p) => p.estado === 'cocina').length
   const porCobrarUsd = pedidosHoy
     .filter((p) => p.estado === 'cobrar')
     .reduce((s, p) => s + p.totalUsd, 0)
-  const desglose = useMemo(() => {
-    const map = new Map<string, { montoUsd: number; cantidad: number }>()
-    for (const pg of pagosHoy) {
-      const e = map.get(pg.metodoNombre) ?? { montoUsd: 0, cantidad: 0 }
-      e.montoUsd += pg.montoUsd
-      e.cantidad += 1
-      map.set(pg.metodoNombre, e)
-    }
-    return [...map.entries()].map(([metodo, v]) => ({ metodo, ...v }))
-  }, [pagosHoy])
+  const desglose = neto.desglose
   const maxMetodo = Math.max(1, ...desglose.map((d) => d.montoUsd))
 
   return (
@@ -113,13 +129,16 @@ export function Resumen({ usuario }: { usuario: Usuario }) {
             <div className="panel">
               <div className="kpis">
                 <div className="kpi hl">
-                  <small>Vendido hoy</small>
+                  <small>Vendido hoy (neto)</small>
                   <b>{fmtUsd(vendidoHoy)}</b>
-                  <span>{pagosHoy.length} cobro{pagosHoy.length === 1 ? '' : 's'}</span>
+                  <span>
+                    {neto.numPedidos} pedido{neto.numPedidos === 1 ? '' : 's'} · {neto.numCobros} cobro{neto.numCobros === 1 ? '' : 's'}
+                    {neto.vueltoUsd > 0 ? ` · vuelto devuelto ${fmtUsd(neto.vueltoUsd)}` : ''}
+                  </span>
                 </div>
                 <div className="kpi">
                   <small>Ticket promedio</small>
-                  <b>{fmtUsd(pagosHoy.length ? vendidoHoy / pagosHoy.length : 0)}</b>
+                  <b>{fmtUsd(neto.ticketPromedio)}</b>
                   <span>por pedido cobrado</span>
                 </div>
                 <div className="kpi">
@@ -145,10 +164,14 @@ export function Resumen({ usuario }: { usuario: Usuario }) {
                         <span className="bar">
                           <i style={{ width: `${(d.montoUsd / maxMetodo) * 100}%` }} />
                         </span>
-                        <span style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{fmtUsd(d.montoUsd)}</span>
+                        <span style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
+                          {fmtUsd(d.montoUsd)}
+                          {d.montoBs > 0 && <small style={{ display: 'block', color: 'var(--mut)' }}>{fmtBs(d.montoBs)}</small>}
+                        </span>
                       </div>
                     ))}
                     {desglose.length === 0 && <p className="cfg-note">Todavía no hay cobros en esta jornada.</p>}
+                    {desglose.length > 0 && <p className="cfg-note">Neto por método: lo recibido menos el vuelto devuelto.</p>}
                   </div>
                 </div>
                 <div className="cardbox fill">
@@ -198,6 +221,11 @@ export function Resumen({ usuario }: { usuario: Usuario }) {
               <p className="cfg-note">
                 {cargando ? 'Cargando…' : errorHist || `${ventasFiltradas.length} venta(s) · total pagado ${fmtUsd(totalHistorico)} · toca una fila para ver el detalle completo.`}
               </p>
+              {!cargando && truncado && (
+                <p className="cfg-note" role="alert" style={{ fontWeight: 800, color: '#9a5200' }}>
+                  ⚠ {truncado}
+                </p>
+              )}
               <div className="box-scroll">
                 <table>
                   <thead>
@@ -252,20 +280,30 @@ export function Resumen({ usuario }: { usuario: Usuario }) {
                                 <span key={pg.numero}>
                                   Cobro #{pg.numero}: {pg.metodo} {fmtUsd(pg.montoUsd)}
                                   {pg.montoBs !== null && <> ({fmtBs(pg.montoBs)} a tasa {pg.tasaBcv})</>}
+                                  {pg.vueltoUsd ? <> · vuelto {fmtUsd(pg.vueltoUsd)}{pg.vueltoBs ? ` (${fmtBs(pg.vueltoBs)})` : ''}</> : null}
                                   {' '}· cobró {pg.cobradoPor} · {fechaHora(pg.creadoEl)}<br />
                                 </span>
                               ))}
-                              {v.estado !== 'anulado' && (
-                                <button
-                                  className="uperm-btn"
-                                  onClick={() => {
-                                    const ped = db.pedidos.find((pp) => pp.id === v.id)
-                                    if (ped) setAAnular(ped)
-                                  }}
-                                >
-                                  Anular pedido
-                                </button>
-                              )}
+                              {v.estado !== 'anulado' && (() => {
+                                // Solo se anula en la jornada abierta: en días
+                                // anteriores el botón era un botón muerto
+                                // (no hacía nada al tocarlo).
+                                const ped = db.pedidos.find((pp) => pp.id === v.id)
+                                return ped ? (
+                                  <button className="uperm-btn" onClick={() => setAAnular(ped)}>
+                                    Anular pedido
+                                  </button>
+                                ) : (
+                                  <>
+                                    <button className="uperm-btn" disabled title="Solo se pueden anular pedidos de la jornada actual">
+                                      Anular pedido
+                                    </button>{' '}
+                                    <small style={{ color: 'var(--mut)', fontWeight: 700 }}>
+                                      Solo se anulan pedidos de la jornada actual; este ya cerró.
+                                    </small>
+                                  </>
+                                )
+                              })()}
                             </td>
                           </tr>
                         )}

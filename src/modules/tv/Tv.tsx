@@ -3,6 +3,7 @@ import type { CarteleraPlantilla } from '../../data/types'
 import { api } from '../../lib/api'
 import { fmtEquivalente, fmtPrecio } from '../../lib/format'
 import { fotoSrc } from '../../lib/api'
+import { ActualizarApp } from '../../components/ActualizarApp'
 
 /* TV · Cartelera digital (ruta /tv, sin login: es la pantalla del local).
    Se arma desde Admin → Pantalla TV: SECCIONES ordenadas de platos y una
@@ -113,6 +114,7 @@ export function Tv() {
   if (!tv || !tv.activa) {
     return (
       <div className="krunch tv-full">
+        <ActualizarApp modoTv />
         <div className="tv-off">
           <span className="logo-card">
             <img src="/logo-krunch.png" alt="Krunch" />
@@ -143,6 +145,7 @@ export function Tv() {
 
   return (
     <div className="krunch tv-full">
+      <ActualizarApp modoTv />
       <div className={`tv tv-plantilla-${cart.plantilla}`}>
         <div className="tv-head">
           <span className="logo-card">
@@ -165,7 +168,11 @@ export function Tv() {
           <div className="tv-grid">
             {actual.platos.map((p) => (
               <article className={`tv-dish ${p.disponible ? '' : 'agotado'}`} key={p.id}>
-                <img src={fotoSrc(p.fotoUrl)} alt={p.nombre} />
+                {p.fotoUrl ? (
+                  <img src={fotoSrc(p.fotoUrl)} alt={p.nombre} />
+                ) : (
+                  <span className="sin-foto" aria-hidden="true">{p.nombre.charAt(0)}</span>
+                )}
                 <span className="nm">{p.nombre}</span>
                 {cart.mostrarPrecios && (
                   <span className="pr">
@@ -183,7 +190,11 @@ export function Tv() {
           <div className="tv-foto">
             {actual.platos.map((p) => (
               <figure className="tv-foto-panel" key={p.id}>
-                <img src={fotoSrc(p.fotoUrl)} alt={p.nombre} />
+                {p.fotoUrl ? (
+                  <img src={fotoSrc(p.fotoUrl)} alt={p.nombre} />
+                ) : (
+                  <span className="sin-foto" aria-hidden="true">{p.nombre.charAt(0)}</span>
+                )}
                 <figcaption>{p.nombre}</figcaption>
               </figure>
             ))}
@@ -203,7 +214,11 @@ export function Tv() {
                 </div>
               )}
             </div>
-            <img src={fotoSrc(actual.plato.fotoUrl)} alt={actual.plato.nombre} />
+            {actual.plato.fotoUrl ? (
+              <img src={fotoSrc(actual.plato.fotoUrl)} alt={actual.plato.nombre} />
+            ) : (
+              <span className="sin-foto" aria-hidden="true">{actual.plato.nombre.charAt(0)}</span>
+            )}
           </div>
         )}
 

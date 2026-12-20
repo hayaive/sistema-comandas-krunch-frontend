@@ -1,5 +1,24 @@
 # Changelog
 
+## [2.21.0] - 2026-12-20
+### Corregido (auditoría completa 2026-12-20, hallazgos frontend)
+- **Dinero neto**: Resumen y Cierre del día suman NETO (recibido − vuelto), igual que el cierre de la API; antes el vendido y el desglose por método se inflaban con el excedente devuelto. El desglose muestra también los Bs netos y nunca sale negativo. Ticket promedio por pedido único (un pago mixto cuenta una vez, no por parte).
+- **Bs real recibido**: el cobro simple y cada parte del mixto envían `montoBs` con los bolívares exactos que entregó el cliente; antes se convertía a $ redondeado y la API reconstruía unos Bs distintos (Bs 5.000 a tasa 939 quedaba como Bs 4.995,48). Requiere el backend con `montoBs` en el DTO de cobro: desplegar backend primero o junto.
+- **La comanda nueva del Mesero se imprime de verdad** al enviarla, como promete la pantalla (antes solo al editar/reimprimir desde Caja).
+- **Sesión a prueba de cortes**: un fallo de red al refrescar el token ya no borra la sesión (solo un 401 confirmado); dos pestañas ya no se revocan el refresh entre sí (candado del navegador + relectura de tokens). Al abrir sin conexión con sesión guardada, ofrece reintentar en vez de mandar al login.
+- **Cambiar la moneda de un plato convierte el monto** con la tasa vigente ($5 → Bs 4.695 a tasa 939), en la lista y en la ficha; antes reinterpretaba el número ($5 → Bs 5).
+- **Sondeo completo**: catálogo, métodos de pago, cartelera, usuarios, configuración y cierres también se refrescan desde otros equipos (cada ~24 s; lo operativo sigue cada 8 s), y los permisos cambiados en otro equipo se aplican sin volver a iniciar sesión. Al volver a la app, refresca al instante.
+- **Histórico de ventas**: avisa si el resultado viene truncado (si la API lo expone, y también al llegar al límite de 1.000); anular un pedido de una jornada ya cerrada sale deshabilitado con la explicación (antes era un botón muerto). Cierres y tasa avisan que se muestran los últimos 100.
+- **PWA**: la caché del service worker lleva la versión de la app (`krunch-<versión>`, inyectada en el build) y el registro va como `/sw.js?v=<versión>`; la comanda en curso se guarda como borrador y sobrevive a la recarga de actualización (con aviso al recuperarla); la TV avisa la nueva versión con una banda y se actualiza sola en 30 s.
+- **Tickets**: el ticket de cobro muestra recibido, vuelto, hora de COBRO (antes la de creación) y los datos del negocio configurados; la tarjeta de cobro confirmado ya dice «Pagado».
+- **Guardado de plato atómico**: si la foto o la cartelera fallan tras crear el plato, reintentar edita ese mismo plato en vez de duplicarlo.
+- **Foto de categoría en el Mesero**: la burbuja resuelve la foto subida contra la API (antes salía rota) y un plato sin foto muestra su inicial, sin `<img src="">` roto en Mesero, Platos, Pantalla TV ni la cartelera.
+- **Decimales libres**: precio y tasa aceptan «1.234» (miles), «1.000,50», «6.1» y «6,1» y los leen bien; antes «1.234» se leía 1,23 y «1.000,50» daba error.
+- **Tasa manual con guarda**: un salto mayor al 10 % frente a la vigente pide confirmación (dedazo).
+- **Zoom móvil libre** (accesibilidad): ya no se bloquea ampliar la pantalla en el teléfono.
+- **Login insensible a mayúsculas**: entrar como «MARIA» funciona (los usuarios se crean en minúsculas) y el campo ya no autocapitaliza.
+- **Eliminar usuario**: la confirmación es un diálogo centrado, lejos del primer clic (antes «Confirmar eliminar» aparecía en el mismo sitio y un doble clic borraba).
+
 ## [2.20.4] - 2026-12-15
 ### Añadido
 - Pago mixto: botón «Pagar el resto» bajo cada método (pedido de Elis, recuperado del PR #46 que quedó sin mergear). Autocompleta esa fila con lo que falta para el total, convertido a la moneda del método con la tasa vigente, y deja la suma exacta lista para cobrar. Si ya hay excedente, el botón no aparece.

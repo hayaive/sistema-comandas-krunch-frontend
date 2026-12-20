@@ -1,8 +1,11 @@
 /* Krunch · Service worker (PWA instalable, decisión §15.6).
    Limpieza interna (Elis 2026-12-14): al activarse borra TODAS las
    cachés viejas y el manifiesto/iconos van siempre a la red primero,
-   para que un cambio de icono se vea sin que el cliente borre nada. */
-const CACHE = 'krunch-v2'
+   para que un cambio de icono se vea sin que el cliente borre nada.
+   La caché lleva la versión de la app (auditoría 2026-12-20): el build
+   reemplaza __APP_VERSION__ por la de package.json, así cada versión
+   estrena caché y la anterior se borra sola al activarse. */
+const CACHE = 'krunch-__APP_VERSION__'
 self.addEventListener('install', (e) => {
   e.waitUntil(
     caches.open(CACHE)

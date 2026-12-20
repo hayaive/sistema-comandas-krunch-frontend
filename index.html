@@ -3,7 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <!-- Zoom libre (auditoría 2026-12-20, accesibilidad): bloquearlo impedía
+         ampliar precios y totales en el teléfono. La app es sólida a 360 px
+         (verificado en captura), así que el zoom no rompe el layout. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#F2541B" />
     <meta name="description" content="Krunch · Sistema de comandas para puesto de comida. Hecho por Hayai." />
     <link rel="manifest" href="/manifest.webmanifest" />

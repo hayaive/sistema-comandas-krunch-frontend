@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { useDb } from '../../data/store'
 import { cerrarDia } from '../../data/actions'
 import type { Cierre } from '../../data/types'
-import { fechaHora, fmtBsDe, fmtUsd, hora } from '../../lib/format'
+import { fechaHora, fmtBs, fmtBsDe, fmtUsd, hora, resumenNeto } from '../../lib/format'
 import { usePrint } from '../../components/print'
 import { CierrePrint } from '../../components/Tickets'
 import { SubTabs } from '../../components/SubTabs'
@@ -26,19 +26,13 @@ export function CierreDia() {
 
   // La API ya devuelve solo los cobros de la jornada abierta.
   const pagosHoy = db.pagos
-  const totalDia = pagosHoy.reduce((s, p) => s + p.montoUsd, 0)
-  const promedio = pagosHoy.length ? totalDia / pagosHoy.length : 0
-  const desglose = useMemo(() => {
-    const map = new Map<string, { montoUsd: number; montoBs: number; cantidad: number }>()
-    for (const pg of pagosHoy) {
-      const e = map.get(pg.metodoNombre) ?? { montoUsd: 0, montoBs: 0, cantidad: 0 }
-      e.montoUsd += pg.montoUsd
-      e.montoBs += pg.montoBs ?? 0
-      e.cantidad += 1
-      map.set(pg.metodoNombre, e)
-    }
-    return [...map.entries()].map(([metodo, v]) => ({ metodo, ...v }))
-  }, [pagosHoy])
+  // NETO (recibido − vuelto) y pedidos ÚNICOS, igual que el cierre que
+  // congela la API: antes esta pantalla sumaba bruto y contaba cada parte
+  // de un mixto como un pedido (hallazgos 1 y 3 en su cara visual).
+  const neto = useMemo(() => resumenNeto(pagosHoy), [pagosHoy])
+  const totalDia = neto.totalUsd
+  const promedio = neto.ticketPromedio
+  const desglose = neto.desglose
   const maxMetodo = Math.max(1, ...desglose.map((d) => d.montoUsd))
 
   return (
@@ -58,14 +52,17 @@ export function CierreDia() {
       <>
       <div className="kpis">
         <div className="kpi hl">
-          <small>Total vendido</small>
+          <small>Total vendido (neto)</small>
           <b>{fmtUsd(totalDia)}</b>
-          <span>{fmtBsDe(totalDia, db.config.tasaBcv)}</span>
+          <span>
+            {fmtBsDe(totalDia, db.config.tasaBcv)}
+            {neto.vueltoUsd > 0 ? ` · vuelto devuelto ${fmtUsd(neto.vueltoUsd)}` : ''}
+          </span>
         </div>
         <div className="kpi">
           <small>Pedidos cobrados</small>
-          <b>{pagosHoy.length}</b>
-          <span>del día de hoy</span>
+          <b>{neto.numPedidos}</b>
+          <span>{neto.numCobros} cobro{neto.numCobros === 1 ? '' : 's'} del día de hoy</span>
         </div>
         <div className="kpi">
           <small>Ticket promedio</small>
@@ -92,16 +89,18 @@ export function CierreDia() {
               </span>
               <span style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
                 {fmtUsd(d.montoUsd)}
+                {d.montoBs > 0 && <small style={{ display: 'block', color: 'var(--mut)' }}>{fmtBs(d.montoBs)}</small>}
               </span>
             </div>
           ))}
           {desglose.length === 0 && <p className="cfg-note">Sin cobros todavía: el desglose aparecerá aquí.</p>}
+          {desglose.length > 0 && <p className="cfg-note">Neto por método: lo recibido menos el vuelto devuelto.</p>}
         </div>
       </div>
       <div className="cardbox cierre-accion">
         <h3>Cerrar el día</h3>
         <p className="cfg-note" style={{ marginTop: 0 }}>
-          {pagosHoy.length} cobro{pagosHoy.length === 1 ? '' : 's'} · {fmtUsd(totalDia)} listos para el cierre.
+          {neto.numPedidos} pedido{neto.numPedidos === 1 ? '' : 's'} · {fmtUsd(totalDia)} netos listos para el cierre.
         </p>
         <button
           className="send"
@@ -109,7 +108,7 @@ export function CierreDia() {
           onClick={async () => {
             const c = await run(cerrarDia)
             if (!c) return
-            print(<CierrePrint cierre={c} negocio={db.config.nombreNegocio} />)
+            print(<CierrePrint cierre={c} negocio={db.config.nombreNegocio} datos={db.config.datosTicket} />)
             setCierreHecho(c)
             confeti()
           }}
@@ -151,7 +150,7 @@ export function CierreDia() {
                   <td className="r">{c.numPedidos}</td>
                   <td className="r">{fmtUsd(c.ticketPromedio)}</td>
                   <td>{c.cerradoPor}</td>
-                  <td>{c.desgloseMetodos.map((d) => `${d.metodo}: ${fmtUsd(d.montoUsd)}`).join(' · ')}</td>
+                  <td>{c.desgloseMetodos.map((d) => `${d.metodo}: ${fmtUsd(Math.max(0, d.montoUsd))}`).join(' · ')}</td>
                 </tr>
               ))}
               {cierresFiltrados.length === 0 && (
@@ -164,7 +163,10 @@ export function CierreDia() {
             </tbody>
           </table>
         </div>
-        <p className="cfg-note">Los días cerrados se consultan, no se editan.</p>
+        <p className="cfg-note">
+          Los días cerrados se consultan, no se editan.
+          {db.cierres.length >= 100 ? ' Se muestran los últimos 100 cierres.' : ''}
+        </p>
       </div>
       )}
     </div>

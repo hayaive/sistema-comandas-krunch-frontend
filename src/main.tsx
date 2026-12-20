@@ -12,7 +12,8 @@ createRoot(document.getElementById('root')!).render(
 // PWA instalable (§15.6): registra el service worker solo en producción.
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js?v=2')
+    // ?v=<versión> salta la caché HTTP de 4 h del sw.js en cada publicación.
+    navigator.serviceWorker.register(`/sw.js?v=${__APP_VERSION__}`)
       .then((reg) => reg.update())
       .catch(() => {
         /* sin SW la app funciona igual en el navegador */

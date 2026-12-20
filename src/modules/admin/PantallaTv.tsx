@@ -241,7 +241,11 @@ export function PantallaTv() {
                 const ya = enCartelera.has(p.id)
                 return (
                   <div className="mrow" key={p.id}>
-                    <img className="th" src={fotoSrc(p.fotoUrl)} alt="" />
+                    {p.fotoUrl ? (
+                      <img className="th" src={fotoSrc(p.fotoUrl)} alt="" />
+                    ) : (
+                      <span className="th sin-foto" aria-hidden="true">{p.nombre.charAt(0)}</span>
+                    )}
                     <div className="inf">
                       <b>{p.nombre}</b>
                       <span>{catNombre(p.categoriaId)}{p.disponible ? '' : ' · no disponible'}</span>

@@ -1,10 +1,10 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useDb } from '../../data/store'
 import { getSnapshot } from '../../data/repo'
 import { asignarIconoCategoria, borrarCategoria, borrarFotoPlato, borrarPlato, guardarCartelera, guardarCategoria, guardarPlato, intercambiarCategorias, subirFotoPlato, tienePermiso } from '../../data/actions'
 import { fotoSrc, mensajeError } from '../../lib/api'
 import type { MonedaPrecio, Plato, Usuario } from '../../data/types'
-import { fmtEquivalente } from '../../lib/format'
+import { aBs, aUsd, fmtBs, fmtEquivalente, fmtInput, fmtUsd, parseDecimal, parseMonto } from '../../lib/format'
 import { useAccion, useToast } from '../../components/Toast'
 import { SubTabs } from '../../components/SubTabs'
 import { ICONOS_CATEGORIA, iconoCategoria } from '../../data/iconos3d'
@@ -49,6 +49,10 @@ export function Platos({ usuario }: { usuario: Usuario }) {
   const [nuevaCat, setNuevaCat] = useState('')
   const [vista, setVista] = useState<'menu' | 'categorias'>('menu')
   const [iconoDe, setIconoDe] = useState<string | null>(null)
+  // Guardado atómico (auditoría 2026-12-20): si el plato nuevo ya se creó
+  // pero falló la foto o la cartelera, el reintento EDITA ese mismo plato
+  // en vez de crear un duplicado.
+  const creadoRef = useRef<string | null>(null)
 
   const categorias = [...db.categorias].sort((a, b) => a.orden - b.orden)
   const lista = db.platos.filter(
@@ -58,6 +62,7 @@ export function Platos({ usuario }: { usuario: Usuario }) {
   )
 
   const abrirNuevo = () => {
+    creadoRef.current = null
     setEditando(null)
     setNombre('')
     setPrecio('')
@@ -70,6 +75,7 @@ export function Platos({ usuario }: { usuario: Usuario }) {
   }
 
   const abrirEditar = (p: Plato) => {
+    creadoRef.current = null
     setEditando(p)
     setNombre(p.nombre)
     setPrecio(String(p.precio ?? p.precioUsd))
@@ -103,7 +109,7 @@ export function Platos({ usuario }: { usuario: Usuario }) {
 
   const guardar = async (e: React.FormEvent) => {
     e.preventDefault()
-    const precioNum = Math.round(Number(precio.replace(',', '.')) * 100) / 100
+    const precioNum = parseMonto(precio)
     if (!nombre.trim() || !(precioNum > 0) || !categoriaId) {
       toast('Completa nombre, categoría y un precio válido')
       return
@@ -122,17 +128,27 @@ export function Platos({ usuario }: { usuario: Usuario }) {
         await borrarFotoPlato(plato.id)
       return plato
     }
-    const ok = editando
+    // Id efectivo: el que se edita, o el ya creado en un intento anterior
+    // que falló después (foto/cartelera). Reintentar no duplica.
+    const idEfectivo = editando?.id ?? creadoRef.current
+    const ok = idEfectivo
       ? await run(
-          async () => trasGuardar(await guardarPlato(editando.id, datos)),
-          `«${datos.nombre}» actualizado — ya se ve en el Mesero`,
+          async () => {
+            const plato = await trasGuardar(await guardarPlato(idEfectivo, datos))
+            // Reintento de un plato nuevo: completar también la cartelera.
+            if (!editando && conTv) await guardarCartelera(carteleraCon(plato.id, true))
+            return plato
+          },
+          editando
+            ? `«${datos.nombre}» actualizado — ya se ve en el Mesero`
+            : `«${datos.nombre}» agregado al menú`,
         )
       : await run(
           async () => {
             const orden = Math.max(0, ...db.platos.map((p) => p.orden)) + 1
-            const nuevo = await trasGuardar(
-              await guardarPlato(null, { ...datos, disponible: true, enTv: true, orden }),
-            )
+            const creado = await guardarPlato(null, { ...datos, disponible: true, enTv: true, orden })
+            creadoRef.current = creado.id
+            const nuevo = await trasGuardar(creado)
             // El plato nuevo nace «En TV»: entra solo a la primera sección de la
             // cartelera, para que salga en la pantalla sin pasos extra (§6.9).
             if (conTv) await guardarCartelera(carteleraCon(nuevo.id, true))
@@ -140,7 +156,10 @@ export function Platos({ usuario }: { usuario: Usuario }) {
           },
           conTv ? `«${datos.nombre}» agregado al menú y a la cartelera de TV` : `«${datos.nombre}» agregado al menú`,
         )
-    if (ok) setFormAbierto(false)
+    if (ok) {
+      creadoRef.current = null
+      setFormAbierto(false)
+    }
   }
 
   return (
@@ -186,7 +205,11 @@ export function Platos({ usuario }: { usuario: Usuario }) {
         <div className="list-scroll cols">
         {lista.map((p) => (
           <div className="mrow" key={p.id}>
-            <img className="th" src={fotoSrc(p.fotoUrl)} alt="" />
+            {p.fotoUrl ? (
+              <img className="th" src={fotoSrc(p.fotoUrl)} alt="" />
+            ) : (
+              <span className="th sin-foto" aria-hidden="true">{p.nombre.charAt(0)}</span>
+            )}
             <div className="inf">
               <b>{p.nombre}</b>
               <span>{categorias.find((c) => c.id === p.categoriaId)?.nombre}</span>
@@ -197,14 +220,24 @@ export function Platos({ usuario }: { usuario: Usuario }) {
                 disabled={ocupado}
                 aria-label={`Moneda del precio de ${p.nombre}`}
                 title="Moneda en que se fija el precio de este plato"
-                onChange={(e) =>
+                onChange={(e) => {
+                  // Cambiar la moneda CONVIERTE el monto con la tasa
+                  // vigente; antes reinterpretaba el número ($5 → Bs 5).
+                  const nueva = e.target.value as MonedaPrecio
+                  const actual = p.precio ?? p.precioUsd
+                  const tasa = db.config.tasaBcv
+                  if (!(tasa > 0)) {
+                    toast('Todavía no hay tasa vigente para convertir el precio')
+                    return
+                  }
+                  const convertido = nueva === 'bs' ? aBs(actual, tasa) : aUsd(actual, tasa)
                   void run(
-                    () => guardarPlato(p.id, { moneda: e.target.value as MonedaPrecio }),
-                    e.target.value === 'bs'
-                      ? `«${p.nombre}» ahora se fija en bolívares`
-                      : `«${p.nombre}» ahora se fija en dólares`,
+                    () => guardarPlato(p.id, { moneda: nueva, precioUsd: convertido }),
+                    nueva === 'bs'
+                      ? `«${p.nombre}» ahora se fija en ${fmtBs(convertido)}`
+                      : `«${p.nombre}» ahora se fija en ${fmtUsd(convertido)}`,
                   )
-                }
+                }}
               >
                 <option value="usd">$</option>
                 <option value="bs">Bs</option>
@@ -212,11 +245,11 @@ export function Platos({ usuario }: { usuario: Usuario }) {
               <input
                 type="text"
                 inputMode="decimal"
-                pattern="[0-9]*[.,]?[0-9]*"
+                pattern="[0-9., ]*"
                 defaultValue={(p.precio ?? p.precioUsd).toFixed(2)}
                 key={`${p.id}-${p.precio ?? p.precioUsd}-${p.moneda ?? 'usd'}`}
                 onBlur={(e) => {
-                  const v = Math.round(Number(e.target.value.replace(',', '.')) * 100) / 100
+                  const v = parseMonto(e.target.value)
                   if (v > 0 && v !== (p.precio ?? p.precioUsd)) {
                     void run(() => guardarPlato(p.id, { precioUsd: v }), 'Precio actualizado en el punto de venta')
                   }
@@ -315,7 +348,17 @@ export function Platos({ usuario }: { usuario: Usuario }) {
             <div className="precio-fila">
               <select
                 value={moneda}
-                onChange={(e) => setMoneda(e.target.value as MonedaPrecio)}
+                onChange={(e) => {
+                  // Convertir el monto ya escrito con la tasa vigente,
+                  // no reinterpretarlo en la otra moneda.
+                  const nueva = e.target.value as MonedaPrecio
+                  const actual = parseDecimal(precio)
+                  const tasa = db.config.tasaBcv
+                  if (nueva !== moneda && Number.isFinite(actual) && actual > 0 && tasa > 0) {
+                    setPrecio(fmtInput(nueva === 'bs' ? aBs(actual, tasa) : aUsd(actual, tasa)))
+                  }
+                  setMoneda(nueva)
+                }}
                 aria-label="Moneda del precio"
                 title="Moneda en que se fija el precio de este plato"
               >
@@ -325,7 +368,7 @@ export function Platos({ usuario }: { usuario: Usuario }) {
               <input
                 type="text"
                 inputMode="decimal"
-                pattern="[0-9]*[.,]?[0-9]*"
+                pattern="[0-9., ]*"
                 placeholder={moneda === 'bs' ? 'Precio Bs (ej.: 1000)' : 'Precio $ (ej.: 1.06)'}
                 value={precio}
                 onChange={(e) => setPrecio(e.target.value)}
@@ -337,8 +380,8 @@ export function Platos({ usuario }: { usuario: Usuario }) {
                 ? 'Precio fijo en bolívares: el equivalente en $ se calcula con la tasa del día.'
                 : 'Precio fijo en dólares: el equivalente en Bs se calcula con la tasa del día.'}
               {precio.trim() &&
-                Number(precio.replace(',', '.')) > 0 &&
-                ` Hoy equivale a ≈ ${fmtEquivalente(Math.round(Number(precio.replace(',', '.')) * 100) / 100, moneda, db.config.tasaBcv)}.`}
+                parseMonto(precio) > 0 &&
+                ` Hoy equivale a ≈ ${fmtEquivalente(parseMonto(precio), moneda, db.config.tasaBcv)}.`}
             </p>
             <button type="submit" disabled={ocupado}>{ocupado ? 'Guardando…' : editando ? 'Guardar' : 'Agregar'}</button>
           </form>
