@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useDb } from '../data/store'
 import { guardarTasa, sincronizarTasa } from '../data/actions'
 import { ApiError } from '../lib/api'
-import { fmtBs, hora } from '../lib/format'
+import { fmtBs, hora, parseDecimal } from '../lib/format'
 import type { TasaHistorial } from '../data/types'
 import { useAccion } from './Toast'
 
@@ -17,6 +17,20 @@ export const autorTasa = (t: Pick<TasaHistorial, 'origen' | 'cambiadoPor'>): str
 export const origenTasa = (t: TasaHistorial): string =>
   `${t.origen === 'manual' ? `Manual · ${t.cambiadoPor ?? '—'}` : autorTasa(t)} · ${hora(t.creadoEl)}`
 
+/** Guarda contra el dedazo (auditoría 2026-12-20): un salto mayor al 10 %
+    frente a la vigente exige confirmar, porque contamina todos los
+    equivalentes en Bs. La tasa BCV real no se mueve así de un día a otro. */
+export function confirmarSaltoTasa(vigente: number, nueva: number): boolean {
+  if (!(vigente > 0) || !(nueva > 0)) return true
+  const cambio = (nueva - vigente) / vigente
+  if (Math.abs(cambio) <= 0.1) return true
+  const pct = `${cambio > 0 ? '+' : ''}${(cambio * 100).toFixed(1).replace('.', ',')} %`
+  return window.confirm(
+    `La tasa pasaría de ${fmtBs(vigente)} a ${fmtBs(nueva)} por $1 (${pct}).\n` +
+      'Es un salto grande: revisa que no sea un dedazo antes de guardar.',
+  )
+}
+
 // Se oculta el botón si la API todavía no tiene el endpoint de sincronizar.
 let sincronizarDisponible = true
 
@@ -29,11 +43,12 @@ export function TasaModal({ onClose }: { onClose: () => void }) {
 
   const guardar = async (e: React.FormEvent) => {
     e.preventDefault()
-    const nueva = Number(valor.trim().replace(',', '.'))
+    const nueva = parseDecimal(valor)
     if (!Number.isFinite(nueva) || nueva <= 0) {
       setError('Escribe una tasa mayor que 0 (ej.: 124,50)')
       return
     }
+    if (!confirmarSaltoTasa(db.config.tasaBcv, nueva)) return
     setError('')
     const cambiada = await run(
       () => guardarTasa(nueva),

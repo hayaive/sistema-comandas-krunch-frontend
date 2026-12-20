@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { StoreProvider, useDb } from './data/store'
 import type { Usuario } from './data/types'
 import { tienePermiso } from './data/actions'
-import { hidratar, iniciarSondeo, vaciar } from './data/repo'
+import { hidratar, iniciarSondeo, onPermisosCambiados, vaciar } from './data/repo'
 import { Login } from './components/Login'
 import { TasaModal } from './components/TasaModal'
 import { logout, mensajeError, onSesionExpirada, restaurar } from './lib/api'
@@ -26,15 +26,38 @@ function Shell() {
   const [errorCarga, setErrorCarga] = useState<string | null>(null)
   const [intento, setIntento] = useState(0)
   const [tasaAbierta, setTasaAbierta] = useState(false)
+  // Sesión guardada pero sin conexión al abrir: no se borra ni se manda al
+  // login; se ofrece reintentar (auditoría 2026-12-20, hallazgo 7).
+  const [errorSesion, setErrorSesion] = useState<string | null>(null)
+  const [intentoSesion, setIntentoSesion] = useState(0)
 
   useEffect(() => {
-    void restaurar().then(setUsuario)
+    let vigente = true
+    setErrorSesion(null)
+    restaurar()
+      .then((u) => vigente && setUsuario(u))
+      .catch((e) => vigente && setErrorSesion(mensajeError(e)))
     onSesionExpirada(() => {
       vaciar()
       setUsuario(null)
       toast('Tu sesión venció. Inicia sesión de nuevo.')
     })
-  }, [toast])
+    // Permisos cambiados desde otro equipo: la UI se ajusta sin relogin.
+    onPermisosCambiados((u) => {
+      if (!u.activo) {
+        void logout()
+        vaciar()
+        setUsuario(null)
+        toast('Tu usuario fue desactivado. Habla con el administrador.')
+        return
+      }
+      setUsuario(u)
+      toast('Tus permisos se actualizaron.')
+    })
+    return () => {
+      vigente = false
+    }
+  }, [toast, intentoSesion])
 
   // Con sesión: hidrata el store desde la API y lo mantiene al día.
   useEffect(() => {
@@ -79,7 +102,19 @@ function Shell() {
 
   const pendientesCaja = db.pedidos.filter((p) => p.estado === 'cocina' || p.estado === 'cobrar').length
 
-  if (usuario === undefined) return null
+  if (usuario === undefined) {
+    if (!errorSesion) return null
+    return (
+      <section className="view on">
+        <div className="none-msg" role="alert">
+          Tu sesión sigue guardada, pero no se pudo conectar con el servidor: {errorSesion}{' '}
+          <button type="button" className="uperm-btn" onClick={() => setIntentoSesion((n) => n + 1)}>
+            Reintentar
+          </button>
+        </div>
+      </section>
+    )
+  }
   if (!usuario) return <Login onLogin={setUsuario} />
 
   const salir = () => {

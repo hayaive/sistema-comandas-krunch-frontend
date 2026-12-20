@@ -12,9 +12,10 @@ import { useEffect, useState } from 'react'
 const bundleActual = () =>
   document.querySelector<HTMLScriptElement>('script[src*="/assets/index-"]')?.src ?? ''
 
-export function ActualizarApp() {
+export function ActualizarApp({ modoTv = false }: { modoTv?: boolean }) {
   const [hayNueva, setHayNueva] = useState(false)
   const [descartado, setDescartado] = useState(false)
+  const [cuentaTv, setCuentaTv] = useState(30)
 
   useEffect(() => {
     if (!import.meta.env.PROD) return
@@ -52,7 +53,33 @@ export function ActualizarApp() {
     return () => document.removeEventListener('keydown', alTecla)
   }, [hayNueva, descartado])
 
+  // TV (auditoría 2026-12-20): nadie toca esa pantalla, así que avisa con
+  // una banda discreta y se actualiza sola; antes quedaba en la versión
+  // vieja hasta que alguien la recargaba a mano.
+  useEffect(() => {
+    if (!modoTv || !hayNueva) return
+    setCuentaTv(30)
+    const id = window.setInterval(() => {
+      setCuentaTv((c) => {
+        if (c <= 1) {
+          window.clearInterval(id)
+          window.location.reload()
+          return 0
+        }
+        return c - 1
+      })
+    }, 1000)
+    return () => window.clearInterval(id)
+  }, [modoTv, hayNueva])
+
   if (!hayNueva || descartado) return null
+  if (modoTv) {
+    return (
+      <div className="tv-actualizar" role="status">
+        Nueva versión de Krunch · la pantalla se actualiza en {cuentaTv} s
+      </div>
+    )
+  }
   return (
     <div
       className="veil on actualizar-veil"
@@ -68,7 +95,7 @@ export function ActualizarApp() {
         <h3 id="actualizar-titulo">¡Actualización disponible!</h3>
         <p>
           Hay una nueva versión de Krunch lista. Actualiza para tener lo último; toma unos
-          segundos.
+          segundos. Tu comanda en curso queda guardada.
         </p>
         <div className="actualizar-acciones">
           <button type="button" className="actualizar-luego" onClick={() => setDescartado(true)}>

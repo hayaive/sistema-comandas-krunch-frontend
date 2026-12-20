@@ -18,8 +18,14 @@ export function TicketCard({
     <article className="ticket enter">
       <div className="th">
         <b>KRUNCH · #{pedido.numeroDia}</b>
-        <span className={`st ${pedido.estado === 'cobrar' ? 'listo' : ''}`}>
-          {pedido.estado === 'cobrar' ? 'Listo' : 'En cocina'}
+        <span className={`st ${pedido.estado === 'cobrar' || pedido.estado === 'pagado' ? 'listo' : ''}`}>
+          {pedido.estado === 'cobrar'
+            ? 'Listo'
+            : pedido.estado === 'pagado'
+              ? 'Pagado'
+              : pedido.estado === 'anulado'
+                ? 'Anulado'
+                : 'En cocina'}
         </span>
       </div>
       {pedido.referencia && (
@@ -68,10 +74,20 @@ export function TicketCard({
 
 /* ---------------- Papel térmico ---------------- */
 
-function CabeceraPrint({ negocio, subtitulo }: { negocio: string; subtitulo: string }) {
+function CabeceraPrint({
+  negocio,
+  subtitulo,
+  datos,
+}: {
+  negocio: string
+  subtitulo: string
+  /** Datos del negocio configurados en Admin (RIF, dirección…), si los hay. */
+  datos?: string
+}) {
   return (
     <div className="pt-head">
       <img className="pt-logo" src={LOGO_TICKET} alt={negocio} />
+      {datos?.trim() ? <span style={{ letterSpacing: 0, textTransform: 'none' }}>{datos.trim()}</span> : null}
       <span>{subtitulo}</span>
     </div>
   )
@@ -96,10 +112,18 @@ function LineasPedido({ pedido }: { pedido: Pedido }) {
   )
 }
 
-export function ComandaPrint({ pedido, negocio }: { pedido: Pedido; negocio: string }) {
+export function ComandaPrint({
+  pedido,
+  negocio,
+  datos,
+}: {
+  pedido: Pedido
+  negocio: string
+  datos?: string
+}) {
   return (
     <div>
-      <CabeceraPrint negocio={negocio} subtitulo="COMANDA · EN COCINA" />
+      <CabeceraPrint negocio={negocio} subtitulo="COMANDA · EN COCINA" datos={datos} />
       {pedido.referencia && <div className="pt-total">CLIENTE: {pedido.referencia.toUpperCase()}</div>}
       <div className="pt-sep" />
       <LineasPedido pedido={pedido} />
@@ -126,19 +150,33 @@ export function ComandaPrint({ pedido, negocio }: { pedido: Pedido; negocio: str
 export function CobroPrint({
   pedido,
   negocio,
+  datos,
   metodoNombre,
   montoBs,
   tasaBcv,
+  recibidoUsd,
+  recibidoBs,
+  vueltoUsd,
+  vueltoBs,
+  cobradoEl,
 }: {
   pedido: Pedido
   negocio: string
+  datos?: string
   metodoNombre: string
   montoBs: number | null
   tasaBcv: number
+  /** Lo que entregó el cliente (antes el ticket no lo mostraba). */
+  recibidoUsd?: number | null
+  recibidoBs?: number | null
+  vueltoUsd?: number | null
+  vueltoBs?: number | null
+  /** Hora del COBRO (antes salía la de creación del pedido). */
+  cobradoEl?: string | null
 }) {
   return (
     <div>
-      <CabeceraPrint negocio={negocio} subtitulo="TICKET DE COBRO" />
+      <CabeceraPrint negocio={negocio} subtitulo="TICKET DE COBRO" datos={datos} />
       {pedido.referencia && <div className="pt-total">CLIENTE: {pedido.referencia.toUpperCase()}</div>}
       <div className="pt-sep" />
       <LineasPedido pedido={pedido} />
@@ -151,6 +189,24 @@ export function CobroPrint({
         <span>Método</span>
         <span>{metodoNombre}</span>
       </div>
+      {recibidoUsd !== null && recibidoUsd !== undefined && (
+        <div className="pt-row">
+          <span>Recibido</span>
+          <span>
+            {fmtUsd(recibidoUsd)}
+            {recibidoBs ? ` (${fmtBs(recibidoBs)})` : ''}
+          </span>
+        </div>
+      )}
+      {vueltoUsd !== null && vueltoUsd !== undefined && vueltoUsd > 0 && (
+        <div className="pt-row pt-total">
+          <span>VUELTO</span>
+          <span>
+            {fmtUsd(vueltoUsd)}
+            {vueltoBs ? ` (${fmtBs(vueltoBs)})` : ''}
+          </span>
+        </div>
+      )}
       {montoBs !== null && (
         <>
           <div className="pt-row">
@@ -164,17 +220,25 @@ export function CobroPrint({
         </>
       )}
       <div className="pt-foot">
-        Pedido #{pedido.numeroDia} · {hora(pedido.creadoEl)}
+        Pedido #{pedido.numeroDia} · Cobrado {hora(cobradoEl ?? pedido.cobradoEl ?? pedido.creadoEl)}
       </div>
       <div className="pt-firma">Hecho por Hayai · ¡Gracias por su compra!</div>
     </div>
   )
 }
 
-export function CierrePrint({ cierre, negocio }: { cierre: Cierre; negocio: string }) {
+export function CierrePrint({
+  cierre,
+  negocio,
+  datos,
+}: {
+  cierre: Cierre
+  negocio: string
+  datos?: string
+}) {
   return (
     <div>
-      <CabeceraPrint negocio={negocio} subtitulo={`CIERRE DEL DÍA · ${cierre.fecha}`} />
+      <CabeceraPrint negocio={negocio} subtitulo={`CIERRE DEL DÍA · ${cierre.fecha}`} datos={datos} />
       <div className="pt-sep" />
       <div className="pt-row pt-total">
         <span>TOTAL VENDIDO</span>
@@ -195,7 +259,8 @@ export function CierrePrint({ cierre, negocio }: { cierre: Cierre; negocio: stri
           <span>
             {d.metodo} ({d.cantidad})
           </span>
-          <span>{fmtUsd(d.montoUsd)}</span>
+          {/* Nunca negativo en papel, aunque un cierre viejo lo traiga. */}
+          <span>{fmtUsd(Math.max(0, d.montoUsd))}</span>
         </div>
       ))}
       <div className="pt-foot">Cerrado por {cierre.cerradoPor}</div>

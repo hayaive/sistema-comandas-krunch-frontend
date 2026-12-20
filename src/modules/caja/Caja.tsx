@@ -4,7 +4,7 @@ import { cobrarMixto, cobrarPedido, marcarListo, tienePermiso } from '../../data
 import type { Pedido, Usuario } from '../../data/types'
 import { AnularModal } from '../../components/AnularModal'
 import { Mesero } from '../mesero/Mesero'
-import { aBs, aUsd, fmtBs, fmtBsDe, fmtUsd, hora } from '../../lib/format'
+import { aBs, aUsd, fmtBs, fmtBsDe, fmtInput, fmtUsd, hora, parseMonto, redondea } from '../../lib/format'
 import { usePrint } from '../../components/print'
 import { CobroPrint, ComandaPrint, TicketCard } from '../../components/Tickets'
 import { useAccion, useToast } from '../../components/Toast'
@@ -15,17 +15,8 @@ import { useAccion, useToast } from '../../components/Toast'
    Cada pestaña exige su permiso; sin permiso, ni aparece. */
 type Sub = 'cocina' | 'ventas'
 
-/** Monto escrito por el cajero: acepta coma o punto decimal (y miles con punto). */
-const parseMonto = (v: string): number => {
-  const limpio = v.replace(/\s/g, '')
-  const norm =
-    limpio.includes(',') && limpio.includes('.')
-      ? limpio.replace(/\./g, '').replace(',', '.')
-      : limpio.replace(',', '.')
-  return Math.round(Number(norm) * 100) / 100 || 0
-}
-const fmtInput = (n: number): string => n.toFixed(2).replace('.', ',')
-const redondea = (n: number): number => Math.round(n * 100) / 100
+/* Monto escrito por el cajero: decimales libres, coma o punto, con o sin
+   miles («1.000,50» = «1000.50» = «1.234» miles). Ver lib/format. */
 
 export function Caja({ usuario }: { usuario: Usuario }) {
   const db = useDb()
@@ -48,7 +39,17 @@ export function Caja({ usuario }: { usuario: Usuario }) {
   const [aCobrar, setACobrar] = useState<Pedido | null>(null)
   const [aEditar, setAEditar] = useState<Pedido | null>(null)
   const [aAnular, setAAnular] = useState<Pedido | null>(null)
-  const [cobradoOk, setCobradoOk] = useState<{ pedido: Pedido; metodo: string; montoBs: number | null; tasa: number; vueltoUsd: number | null; vueltoBs: number | null } | null>(null)
+  const [cobradoOk, setCobradoOk] = useState<{
+    pedido: Pedido
+    metodo: string
+    montoBs: number | null
+    tasa: number
+    vueltoUsd: number | null
+    vueltoBs: number | null
+    recibidoUsd: number
+    recibidoBs: number | null
+    cobradoEl: string
+  } | null>(null)
   const [mixto, setMixto] = useState<{ metodoId: string; monto: string }[] | null>(null)
   const [metodoSel, setMetodoSel] = useState('')
   // Monto recibido en el cobro simple (en la moneda del método); null = precargado con el total.
@@ -68,7 +69,7 @@ export function Caja({ usuario }: { usuario: Usuario }) {
           if (!nuevo) return
           toast(`Pedido #${nuevo.numeroDia} editado`)
           // Cocina recibe la versión corregida (como al enviar: se imprime sola)
-          if (nuevo.estado === 'cocina') print(<ComandaPrint pedido={nuevo} negocio={db.config.nombreNegocio} />)
+          if (nuevo.estado === 'cocina') print(<ComandaPrint pedido={nuevo} negocio={db.config.nombreNegocio} datos={db.config.datosTicket} />)
         }}
       />
     )
@@ -120,7 +121,7 @@ export function Caja({ usuario }: { usuario: Usuario }) {
                 </button>
                 <button
                   className="act"
-                  onClick={() => print(<ComandaPrint pedido={p} negocio={db.config.nombreNegocio} />)}
+                  onClick={() => print(<ComandaPrint pedido={p} negocio={db.config.nombreNegocio} datos={db.config.datosTicket} />)}
                 >
                   Reimprimir comanda
                 </button>
@@ -207,7 +208,10 @@ export function Caja({ usuario }: { usuario: Usuario }) {
                         <td>
                           <span className="chip">{pg.metodoNombre}</span>
                           {pg.vueltoUsd !== null && pg.vueltoUsd > 0 && (
-                            <div className="vuelto-nota">vuelto {fmtUsd(pg.vueltoUsd)}</div>
+                            <div className="vuelto-nota">
+                              vuelto {fmtUsd(pg.vueltoUsd)}
+                              {pg.vueltoBs ? ` (${fmtBs(pg.vueltoBs)})` : ''}
+                            </div>
                           )}
                         </td>
                         <td className="r">{fmtUsd(pg.montoUsd)}</td>
@@ -267,7 +271,11 @@ export function Caja({ usuario }: { usuario: Usuario }) {
                   const ejecutarCobro = async () => {
                     if (!elegido) return
                     const pedido = aCobrar
-                    const r = await run(() => cobrarPedido(pedido.id, elegido.id, recibidoUsd))
+                    // En Bs se envían los bolívares REALES recibidos
+                    // (montoBs), no solo su conversión a $ (hallazgo 4).
+                    const r = await run(() =>
+                      cobrarPedido(pedido.id, elegido.id, recibidoUsd, enBs ? recibidoNum : undefined),
+                    )
                     if (!r?.length) return
                     setCobradoOk({
                       pedido,
@@ -276,6 +284,9 @@ export function Caja({ usuario }: { usuario: Usuario }) {
                       tasa: r[0].tasaBcv,
                       vueltoUsd: r[0].vueltoUsd,
                       vueltoBs: r[0].vueltoBs,
+                      recibidoUsd: r[0].montoUsd,
+                      recibidoBs: r[0].montoBs,
+                      cobradoEl: r[0].creadoEl,
                     })
                     setACobrar(null)
                   }
@@ -303,7 +314,7 @@ export function Caja({ usuario }: { usuario: Usuario }) {
                         <input
                           type="text"
                           inputMode="decimal"
-                          pattern="[0-9]*[.,]?[0-9]*"
+                          pattern="[0-9., ]*"
                           aria-label={enBs ? 'Monto recibido en bolívares' : 'Monto recibido en dólares'}
                           value={valorTxt}
                           disabled={ocupado || !elegido}
@@ -384,6 +395,9 @@ export function Caja({ usuario }: { usuario: Usuario }) {
                       tasa: r[0].tasaBcv,
                       vueltoUsd: vuelto > 0 ? redondea(vuelto) : null,
                       vueltoBs: vueltoBs > 0 ? redondea(vueltoBs) : null,
+                      recibidoUsd: redondea(r.reduce((a, x) => a + x.montoUsd, 0)),
+                      recibidoBs: bs > 0 ? redondea(bs) : null,
+                      cobradoEl: r[0].creadoEl,
                     })
                     setMixto(null)
                     setACobrar(null)
@@ -456,9 +470,15 @@ export function Caja({ usuario }: { usuario: Usuario }) {
                     <CobroPrint
                       pedido={cobradoOk.pedido}
                       negocio={db.config.nombreNegocio}
+                      datos={db.config.datosTicket}
                       metodoNombre={cobradoOk.metodo}
                       montoBs={cobradoOk.montoBs}
                       tasaBcv={cobradoOk.tasa}
+                      recibidoUsd={cobradoOk.recibidoUsd}
+                      recibidoBs={cobradoOk.recibidoBs}
+                      vueltoUsd={cobradoOk.vueltoUsd}
+                      vueltoBs={cobradoOk.vueltoBs}
+                      cobradoEl={cobradoOk.cobradoEl}
                     />,
                   )
                 }
@@ -503,7 +523,10 @@ function PagoMixto({
   setPartes: (p: { metodoId: string; monto: string }[]) => void
   ocupado: boolean
   onVolver: () => void
-  onCobrar: (partes: { metodoId: string; montoUsd: number }[], excedenteUsd: number) => void
+  onCobrar: (
+    partes: { metodoId: string; montoUsd: number; montoBs?: number }[],
+    excedenteUsd: number,
+  ) => void
 }) {
   const num = parseMonto
   const metodoDe = (id: string) => metodos.find((m) => m.id === id)
@@ -519,7 +542,13 @@ function PagoMixto({
     partes.every((p) => p.metodoId && num(p.monto) > 0) &&
     restante <= 0
   const enviar = () => {
-    const lista = partes.map((p) => ({ metodoId: p.metodoId, montoUsd: usdDe(p) }))
+    // Cada parte en Bs lleva sus bolívares REALES (montoBs): la conversión
+    // a $ sola perdía centavos al reconstruirlos la API (hallazgo 4).
+    const lista = partes.map((p) => ({
+      metodoId: p.metodoId,
+      montoUsd: usdDe(p),
+      ...(metodoDe(p.metodoId)?.moneda === 'bs' ? { montoBs: num(p.monto) } : {}),
+    }))
     onCobrar(lista, excedente)
   }
   return (
@@ -569,7 +598,7 @@ function PagoMixto({
               <input
                 type="text"
                 inputMode="decimal"
-                pattern="[0-9]*[.,]?[0-9]*"
+                pattern="[0-9., ]*"
                 placeholder={enBs ? 'Monto Bs' : 'Monto $'}
                 aria-label={enBs ? 'Monto en bolívares' : 'Monto en dólares'}
                 value={p.monto}

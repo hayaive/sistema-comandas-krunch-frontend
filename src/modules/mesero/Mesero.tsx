@@ -3,10 +3,12 @@ import { useDb } from '../../data/store'
 import { editarPedido, enviarPedido, type EditLinea } from '../../data/actions'
 import type { Pedido, Plato, Usuario } from '../../data/types'
 import { equivalentes, fmtBs, fmtEquivalente, fmtPrecio, fmtUsd } from '../../lib/format'
-import { useAccion } from '../../components/Toast'
+import { useAccion, useToast } from '../../components/Toast'
 import { IconArrow, IconFlame, IconPlus, IconSearch } from '../../components/icons'
 import { iconoCategoria } from '../../data/iconos3d'
 import { fotoSrc } from '../../lib/api'
+import { usePrint } from '../../components/print'
+import { ComandaPrint } from '../../components/Tickets'
 
 /* MESERO · Toma de pedidos (§6.1). Sin cifras del negocio (§7.8):
    el héroe solo muestra pedidos en curso, nunca ventas.
@@ -16,6 +18,29 @@ import { fotoSrc } from '../../lib/api'
 
 interface Linea extends EditLinea {
   key: string
+}
+
+/* Borrador de la comanda en curso (auditoría 2026-12-20): si la app se
+   actualiza o se recarga a mitad de tomar un pedido, la comanda no se
+   pierde. Solo la comanda NUEVA; al enviarla, el borrador se borra. */
+const CLAVE_BORRADOR = 'krunch-borrador-comanda'
+interface Borrador {
+  lineas: { key: string; platoId: string; cantidad: number; nota: string }[]
+  referencia: string
+  notaGeneral: string
+}
+const leerBorrador = (): Borrador | null => {
+  try {
+    const b = JSON.parse(localStorage.getItem(CLAVE_BORRADOR) ?? 'null') as Borrador | null
+    if (!b || !Array.isArray(b.lineas)) return null
+    const lineas = b.lineas.filter(
+      (l) => l && typeof l.platoId === 'string' && l.cantidad > 0,
+    )
+    if (!lineas.length && !b.referencia?.trim()) return null
+    return { lineas, referencia: b.referencia ?? '', notaGeneral: b.notaGeneral ?? '' }
+  } catch {
+    return null
+  }
 }
 
 function useCountUp(valor: number): number {
@@ -76,22 +101,64 @@ export function Mesero({
   onTerminar?: (p: Pedido | null) => void
 }) {
   const db = useDb()
+  const print = usePrint()
+  const toast = useToast()
   const { ocupado, run } = useAccion()
   const [catActiva, setCatActiva] = useState<string>('todo')
   const [busca, setBusca] = useState('')
+  // Sin `editando`, se retoma el borrador guardado (recarga/actualización).
+  const [borradorInicial] = useState<Borrador | null>(() => (editando ? null : leerBorrador()))
   const [lineas, setLineas] = useState<Linea[]>(() =>
-    (editando?.items ?? []).map((i) => ({ key: i.id, itemId: i.id, platoId: i.platoId, cantidad: i.cantidad, nota: i.nota })),
+    editando
+      ? editando.items.map((i) => ({ key: i.id, itemId: i.id, platoId: i.platoId, cantidad: i.cantidad, nota: i.nota }))
+      : (borradorInicial?.lineas ?? []).map((l) => ({ ...l })),
   )
-  const [referencia, setReferencia] = useState(editando?.referencia ?? '')
-  const [notaGeneral, setNotaGeneral] = useState(editando?.notaGeneral ?? '')
+  const [referencia, setReferencia] = useState(editando?.referencia ?? borradorInicial?.referencia ?? '')
+  const [notaGeneral, setNotaGeneral] = useState(editando?.notaGeneral ?? borradorInicial?.notaGeneral ?? '')
   const [hojaAbierta, setHojaAbierta] = useState(false)
   const cartRef = useRef<HTMLElement>(null)
+  const avisoBorrador = useRef(false)
+
+  useEffect(() => {
+    if (borradorInicial?.lineas.length && !avisoBorrador.current) {
+      avisoBorrador.current = true
+      toast('Comanda en curso recuperada: sigue donde ibas.')
+    }
+  }, [borradorInicial, toast])
+
+  // Guardar el borrador en cada cambio (solo comanda nueva).
+  useEffect(() => {
+    if (editando) return
+    try {
+      if (!lineas.length && !referencia.trim() && !notaGeneral.trim()) {
+        localStorage.removeItem(CLAVE_BORRADOR)
+      } else {
+        const b: Borrador = {
+          lineas: lineas
+            .filter((l) => l.platoId)
+            .map((l) => ({ key: l.key, platoId: l.platoId!, cantidad: l.cantidad, nota: l.nota })),
+          referencia,
+          notaGeneral,
+        }
+        localStorage.setItem(CLAVE_BORRADOR, JSON.stringify(b))
+      }
+    } catch {
+      /* sin localStorage: la comanda vive solo en pantalla, como antes */
+    }
+  }, [editando, lineas, referencia, notaGeneral])
 
   const tasa = db.config.tasaBcv
   const categorias = [...db.categorias].sort((a, b) => a.orden - b.orden)
   const disponibles = db.platos.filter((p) => p.disponible)
-  const fotoCategoria = (catId: string) =>
-    disponibles.find((p) => p.categoriaId === catId)?.fotoUrl ?? db.platos.find((p) => p.categoriaId === catId)?.fotoUrl
+  // Foto de la burbuja: la del primer plato CON foto, ya resuelta contra la
+  // API (la subida vive en /platos/:id/foto: sin fotoSrc salía rota, y un
+  // plato sin foto dejaba un <img src=""> roto). Sin foto, va el icono.
+  const fotoCategoria = (catId: string) => {
+    const plato =
+      disponibles.find((p) => p.categoriaId === catId && p.fotoUrl) ??
+      db.platos.find((p) => p.categoriaId === catId && p.fotoUrl)
+    return plato ? fotoSrc(plato.fotoUrl) : undefined
+  }
 
   const visibles = disponibles.filter(
     (p) =>
@@ -162,6 +229,15 @@ export function Mesero({
       (p) => `Comanda #${p.numeroDia} enviada con éxito a la cocina`,
     )
     if (!pedido) return
+    // Enviar = imprimir (§5.3): la comanda nueva sale en la tickera de
+    // cocina al instante, como promete la pantalla. Antes solo se
+    // imprimía al editar o reimprimir desde Caja (hallazgo 6).
+    print(<ComandaPrint pedido={pedido} negocio={db.config.nombreNegocio} datos={db.config.datosTicket} />)
+    try {
+      localStorage.removeItem(CLAVE_BORRADOR)
+    } catch {
+      /* el efecto de borrador lo limpia al quedar vacía la comanda */
+    }
     setLineas([])
     setReferencia('')
     setNotaGeneral('')
@@ -188,7 +264,11 @@ export function Mesero({
           const p = datos(l)
           return (
             <div className="citem" key={l.key}>
-              <img className="th" src={p.foto} alt="" />
+              {p.foto ? (
+                <img className="th" src={p.foto} alt="" />
+              ) : (
+                <span className="th sin-foto" aria-hidden="true">{p.nombre.charAt(0)}</span>
+              )}
               <div className="nm">
                 {p.nombre}
                 <small>{fmtPrecio(p.precio, p.moneda)} c/u · ≈ {fmtEquivalente(p.precio, p.moneda, tasa)}</small>
@@ -335,7 +415,11 @@ export function Mesero({
                 onClick={(e) => agregar(p, e)}
               >
                 <span className="ph">
-                  <img src={fotoSrc(p.fotoUrl)} alt={p.nombre} />
+                  {p.fotoUrl ? (
+                    <img src={fotoSrc(p.fotoUrl)} alt={p.nombre} />
+                  ) : (
+                    <span className="sin-foto" aria-hidden="true">{p.nombre.charAt(0)}</span>
+                  )}
                   <span className="add">
                     <IconPlus />
                   </span>

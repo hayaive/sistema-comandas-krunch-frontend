@@ -72,11 +72,23 @@ export async function marcarListo(pedidoId: string): Promise<void> {
   void refrescar('pedidos').catch(() => {})
 }
 
-/** Cobro simple: un método, con el monto RECIBIDO real en $ (Elis 2026-12-14:
+/** Cobro simple: un método, con el monto RECIBIDO real (Elis 2026-12-14:
     si es menor que el total no se procesa; si es mayor, la API registra el
-    vuelto). La API congela SU tasa (§7.2). */
-export async function cobrarPedido(pedidoId: string, metodoId: string, montoUsd?: number): Promise<Pago[]> {
-  const cuerpo = montoUsd !== undefined ? { metodoId, montoUsd } : { metodoId }
+    vuelto). Si el método es en Bs va también `montoBs` con los bolívares
+    EXACTOS que entregó el cliente: convertir a $ y que la API reconstruya
+    los Bs perdía centavos (auditoría 2026-12-20, hallazgo 4: Bs 5.000 a
+    tasa 939 quedaba registrado como Bs 4.995,48). La API congela SU tasa. */
+export async function cobrarPedido(
+  pedidoId: string,
+  metodoId: string,
+  montoUsd?: number,
+  montoBs?: number,
+): Promise<Pago[]> {
+  const cuerpo = {
+    metodoId,
+    ...(montoUsd !== undefined ? { montoUsd } : {}),
+    ...(montoBs !== undefined ? { montoBs } : {}),
+  }
   const pagos = (await api.post<PagoApi[]>(`/pedidos/${pedidoId}/cobro`, cuerpo)).map(aPago)
   aplicar((db) => ({
     pedidos: db.pedidos.map((p) => (p.id === pedidoId ? { ...p, estado: 'pagado' as const } : p)),
@@ -86,10 +98,11 @@ export async function cobrarPedido(pedidoId: string, metodoId: string, montoUsd?
   return pagos
 }
 
-/** Pago mixto: partes por método; la suma recibida debe ser >= total (el excedente es vuelto). */
+/** Pago mixto: partes por método; la suma recibida debe ser >= total (el
+    excedente es vuelto). Cada parte en Bs lleva su `montoBs` real. */
 export async function cobrarMixto(
   pedidoId: string,
-  partes: { metodoId: string; montoUsd: number }[],
+  partes: { metodoId: string; montoUsd: number; montoBs?: number }[],
 ): Promise<Pago[]> {
   const pagos = (await api.post<PagoApi[]>(`/pedidos/${pedidoId}/cobro`, { pagos: partes })).map(aPago)
   aplicar((db) => ({

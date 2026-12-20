@@ -1,10 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useDb } from '../../data/store'
 import { guardarNegocio, guardarTasa } from '../../data/actions'
 import type { Usuario } from '../../data/types'
-import { fechaHora, fmtBs } from '../../lib/format'
+import { fechaHora, fmtBs, parseDecimal } from '../../lib/format'
 import { useAccion, useToast } from '../../components/Toast'
-import { autorTasa, origenTasa } from '../../components/TasaModal'
+import { autorTasa, confirmarSaltoTasa, origenTasa } from '../../components/TasaModal'
 import { SubTabs } from '../../components/SubTabs'
 
 /* ADMIN · Tasa BCV (§6.7), en sub-pestañas: Tasa vigente · Histórico ·
@@ -18,12 +18,19 @@ export function TasaBcv({ usuario }: { usuario: Usuario }) {
   const [tasaInput, setTasaInput] = useState(String(db.config.tasaBcv))
   const [vista, setVista] = useState<'vigente' | 'historico' | 'negocio'>('vigente')
 
+  // Si la tasa cambia en otro equipo (o la sincroniza el BCV), el campo
+  // sigue a la vigente para no re-guardar un valor viejo sin darse cuenta.
+  useEffect(() => {
+    setTasaInput(String(db.config.tasaBcv))
+  }, [db.config.tasaBcv])
+
   const guardarTasaClick = () => {
-    const nueva = Number(tasaInput.trim().replace(',', '.'))
+    const nueva = parseDecimal(tasaInput)
     if (!Number.isFinite(nueva) || nueva <= 0) {
       toast('Escribe una tasa mayor que 0')
       return
     }
+    if (!confirmarSaltoTasa(db.config.tasaBcv, nueva)) return
     void run(
       () => guardarTasa(nueva),
       (c) => (c ? `Tasa BCV actualizada a ${fmtBs(nueva)} — quedó en el histórico` : 'Esa ya es la tasa vigente'),
@@ -124,7 +131,10 @@ export function TasaBcv({ usuario }: { usuario: Usuario }) {
               </tbody>
             </table>
           </div>
-          <p className="cfg-note">Este historial no se edita ni se borra: es la pista de auditoría de la tasa (§6.7).</p>
+          <p className="cfg-note">
+            Este historial no se edita ni se borra: es la pista de auditoría de la tasa (§6.7).
+            {db.tasaHistorial.length >= 100 ? ' Se muestran los últimos 100 cambios.' : ''}
+          </p>
         </div>
       )}
 

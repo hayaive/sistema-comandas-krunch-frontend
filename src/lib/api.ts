@@ -19,6 +19,7 @@ interface Perfil {
   nombre: string
   rol: { id: string; nombre: string }
   permisos: Permiso[]
+  activo?: boolean
 }
 interface Tokens {
   accessToken: string
@@ -91,21 +92,50 @@ export const onSesionExpirada = (fn: () => void) => {
   alExpirar = fn
 }
 
-let refrescando: Promise<string | null> | null = null
-function refrescar(): Promise<string | null> {
-  refrescando ??= (async () => {
-    const t = leer()
-    if (!t) return null
+/* Refresco del token (auditoría 2026-12-20, hallazgo 7):
+   - Un fallo de RED (o un 5xx) al refrescar NO borra la sesión: solo un
+     401 confirmado del servidor la da por vencida. Antes, un corte de
+     internet sacaba al usuario y le borraba los tokens guardados.
+   - Dos pestañas no se revocan entre sí: el refresh va con candado del
+     navegador (Web Locks) y, al entrar, se releen los tokens: si otra
+     pestaña ya rotó el refresh, se usa su access token nuevo en vez de
+     reusar el viejo (reusarlo revoca la familia de tokens). Sin Web
+     Locks, la relectura tras un 401 cubre la misma carrera. */
+type ResultadoRefresh = { token: string; expirada?: false } | { token: null; expirada: boolean }
+
+let refrescando: Promise<ResultadoRefresh> | null = null
+function refrescar(refreshUsado?: string): Promise<ResultadoRefresh> {
+  refrescando ??= (async (): Promise<ResultadoRefresh> => {
+    const intento = async (): Promise<ResultadoRefresh> => {
+      const t = leer()
+      if (!t) return { token: null, expirada: true }
+      // Otra pestaña ya rotó mientras esperábamos: su token es el bueno.
+      if (refreshUsado && t.refreshToken !== refreshUsado) return { token: t.accessToken }
+      try {
+        const { data } = await pedir('/auth/refresh', {
+          method: 'POST',
+          body: JSON.stringify({ refreshToken: t.refreshToken }),
+        })
+        guardar(data as Tokens)
+        return { token: (data as Tokens).accessToken }
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 401) {
+          // ¿Rotó otra pestaña justo ahora? Entonces no expiró: cambió.
+          const ahora = leer()
+          if (ahora && ahora.refreshToken !== t.refreshToken) return { token: ahora.accessToken }
+          borrar()
+          return { token: null, expirada: true }
+        }
+        // Red caída o servidor fallando: la sesión se queda guardada.
+        return { token: null, expirada: false }
+      }
+    }
     try {
-      const { data } = await pedir('/auth/refresh', {
-        method: 'POST',
-        body: JSON.stringify({ refreshToken: t.refreshToken }),
-      })
-      guardar(data as Tokens)
-      return (data as Tokens).accessToken
+      return navigator.locks
+        ? await navigator.locks.request('krunch-refresh-token', intento)
+        : await intento()
     } catch {
-      borrar()
-      return null
+      return { token: null, expirada: false }
     }
   })().finally(() => {
     refrescando = null
@@ -115,21 +145,30 @@ function refrescar(): Promise<string | null> {
 
 /** Llamada autenticada que devuelve `data` y `metadata`. */
 async function llamar(path: string, init: RequestInit = {}) {
+  const antes = leer()
   try {
-    return await pedir(path, init, leer()?.accessToken)
+    return await pedir(path, init, antes?.accessToken)
   } catch (e) {
     if (!(e instanceof ApiError) || e.status !== 401 || path === '/auth/login' || path === '/auth/refresh') throw e
-    const nuevo = await refrescar()
-    if (!nuevo) {
-      alExpirar()
-      throw new ApiError('Tu sesión venció. Inicia sesión de nuevo.', 401)
+    const r = await refrescar(antes?.refreshToken)
+    if (!r.token) {
+      if (r.expirada) {
+        alExpirar()
+        throw new ApiError('Tu sesión venció. Inicia sesión de nuevo.', 401)
+      }
+      throw new ApiError('Sin conexión con el servidor. Tu sesión sigue guardada: reintenta.', 0)
     }
-    return pedir(path, init, nuevo)
+    return pedir(path, init, r.token)
   }
 }
 
 export const api = {
   get: async <T>(path: string) => (await llamar(path)).data as T,
+  /** GET con la metadata de la respuesta (paginación, truncado, totales…). */
+  getConMeta: async <T>(path: string) => {
+    const r = await llamar(path)
+    return { data: r.data as T, metadata: r.metadata as (Pagina & Record<string, unknown>) | null }
+  },
   post: async <T>(path: string, body?: unknown) =>
     (await llamar(path, { method: 'POST', body: body === undefined ? undefined : JSON.stringify(body) })).data as T,
   patch: async <T>(path: string, body: unknown) =>
@@ -159,24 +198,38 @@ const aUsuario = (p: Perfil): Usuario => ({
   nombre: p.nombre,
   rol: p.rol,
   permisos: p.permisos,
-  activo: true,
+  activo: p.activo ?? true,
   creadoEl: '',
 })
 
 export async function login(username: string, password: string): Promise<Usuario> {
-  const { data } = await pedir('/auth/login', { method: 'POST', body: JSON.stringify({ username, password }) })
+  // Los usuarios se crean en minúsculas (el formulario de Admin las fuerza):
+  // entrar como «MARIA» o «Maria» debe funcionar igual.
+  const { data } = await pedir('/auth/login', {
+    method: 'POST',
+    body: JSON.stringify({ username: username.trim().toLowerCase(), password }),
+  })
   const r = data as Tokens & { usuario: Perfil }
   guardar(r)
   return aUsuario(r.usuario)
 }
 
-/** Recupera la sesión guardada (refresca el token si venció). null = hay que iniciar sesión. */
+/** Perfil actual según la API (permisos frescos sin relogin). */
+export async function miPerfil(): Promise<Usuario> {
+  return aUsuario(await api.get<Perfil>('/auth/me'))
+}
+
+/** Recupera la sesión guardada (refresca el token si venció).
+    null = hay que iniciar sesión. Si hay sesión guardada pero no hay
+    conexión, LANZA: la sesión no se borra por un corte de red y la app
+    ofrece reintentar en vez de mandar al login (hallazgo 7). */
 export async function restaurar(): Promise<Usuario | null> {
   if (!leer()) return null
   try {
-    return aUsuario(await api.get<Perfil>('/auth/me'))
-  } catch {
-    return null
+    return await miPerfil()
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 401) return null
+    throw e
   }
 }
 
