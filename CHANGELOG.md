@@ -1,5 +1,9 @@
 # Changelog
 
+## [2.21.1] - 2026-12-23
+### Corregido
+- **Ticket ajustado a tickera de 58 mm (Roccia RC-5801)**: el ancho útil de 48 mm ahora incluye los márgenes internos; antes el contenido medía 52 mm y Chrome o el driver podía recortarlo o reescalarlo. Fuente y logo se ajustan a 58 mm, las filas largas parten sin tapar el monto y queda avance de papel al final para arrancar el ticket. Admin recuerda imprimir con papel 58 mm, márgenes «Ninguno» y escala 100 %. Encabezado del recibo: «Lunchería» y «RECIBO» (antes «Puesto de comida» / «COMANDA · EN COCINA»); avance final de 18 mm para que el corte manual de la Roccia quede pasado el contenido.
+
 ## [2.21.0] - 2026-12-20
 ### Corregido (auditoría completa 2026-12-20, hallazgos frontend)
 - **Dinero neto**: Resumen y Cierre del día suman NETO (recibido − vuelto), igual que el cierre de la API; antes el vendido y el desglose por método se inflaban con el excedente devuelto. El desglose muestra también los Bs netos y nunca sale negativo. Ticket promedio por pedido único (un pago mixto cuenta una vez, no por parte).

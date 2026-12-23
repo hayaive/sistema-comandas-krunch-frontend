@@ -46,7 +46,7 @@ export function PrintProvider({ children }: { children: ReactNode }) {
           <div id="print-root">
             <style>{`@page { size: ${db.config.ticketAnchoMm}mm auto; margin: 0; }`}</style>
             <div
-              className="print-ticket"
+              className={`print-ticket ancho-${db.config.ticketAnchoMm}`}
               style={{ width: db.config.ticketAnchoMm === 80 ? '72mm' : '48mm' }}
             >
               {job}
