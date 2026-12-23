@@ -34,7 +34,7 @@ export function Login({ onLogin }: { onLogin: (u: Usuario) => void }) {
           <img src="/logo-krunch.png" alt="Krunch" />
         </span>
         <h1>Sistema de Comandas</h1>
-        <p className="login-sub">{db.config.nombreNegocio} · Puesto de comida</p>
+        <p className="login-sub">{db.config.nombreNegocio} · Lunchería</p>
 
         <label className="login-field">
           Usuario

@@ -140,7 +140,7 @@ function Shell() {
         </span>
         <div className="brand">
           <b>Sistema de Comandas</b>
-          <span>Krunch · Puesto de comida</span>
+          <span>Krunch · Lunchería</span>
         </div>
         <span className="sp" />
         <span className="live">

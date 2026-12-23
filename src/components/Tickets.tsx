@@ -87,7 +87,10 @@ function CabeceraPrint({
   return (
     <div className="pt-head">
       <img className="pt-logo" src={LOGO_TICKET} alt={negocio} />
-      {datos?.trim() ? <span style={{ letterSpacing: 0, textTransform: 'none' }}>{datos.trim()}</span> : null}
+      <span style={{ letterSpacing: 0, textTransform: 'none' }}>Lunchería</span>
+      {datos?.trim() && datos.trim().toLowerCase() !== 'puesto de comida' && datos.trim().toLowerCase() !== 'lunchería' ? (
+        <span style={{ letterSpacing: 0, textTransform: 'none' }}>{datos.trim()}</span>
+      ) : null}
       <span>{subtitulo}</span>
     </div>
   )
@@ -123,7 +126,7 @@ export function ComandaPrint({
 }) {
   return (
     <div>
-      <CabeceraPrint negocio={negocio} subtitulo="COMANDA · EN COCINA" datos={datos} />
+      <CabeceraPrint negocio={negocio} subtitulo="RECIBO" datos={datos} />
       {pedido.referencia && <div className="pt-total">CLIENTE: {pedido.referencia.toUpperCase()}</div>}
       <div className="pt-sep" />
       <LineasPedido pedido={pedido} />

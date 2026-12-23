@@ -176,6 +176,9 @@ export function TasaBcv({ usuario }: { usuario: Usuario }) {
             </label>
           </div>
           <p className="cfg-note">El nombre y los datos salen en el encabezado de cada ticket impreso.</p>
+          {db.config.ticketAnchoMm === 58 && (
+            <p className="cfg-note">Tickera 58 mm: en Chrome elige esa impresora, papel 58 mm, márgenes «Ninguno» y escala 100 %.</p>
+          )}
         </div>
       )}
     </>
