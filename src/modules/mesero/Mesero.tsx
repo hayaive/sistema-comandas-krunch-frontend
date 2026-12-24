@@ -101,7 +101,7 @@ export function Mesero({
   onTerminar?: (p: Pedido | null) => void
 }) {
   const db = useDb()
-  const print = usePrint()
+  const { print } = usePrint()
   const toast = useToast()
   const { ocupado, run } = useAccion()
   const [catActiva, setCatActiva] = useState<string>('todo')

@@ -6,7 +6,7 @@ import { hidratar, iniciarSondeo, onPermisosCambiados, vaciar } from './data/rep
 import { Login } from './components/Login'
 import { TasaModal } from './components/TasaModal'
 import { logout, mensajeError, onSesionExpirada, restaurar } from './lib/api'
-import { PrintProvider } from './components/print'
+import { InterruptorImpresora, PrintProvider } from './components/print'
 import { ToastProvider, useToast } from './components/Toast'
 import { IconAdmin, IconCaja, IconMesero, IconSalir } from './components/icons'
 import { InstalarApp } from './components/InstalarApp'
@@ -166,6 +166,7 @@ function Shell() {
           <span className="uava">{usuario.nombre.charAt(0)}</span>
           {usuario.nombre}
         </span>
+        <InterruptorImpresora />
         <InstalarApp />
         <button className="salir-btn" onClick={salir} title="Salir">
           <IconSalir /> Salir
