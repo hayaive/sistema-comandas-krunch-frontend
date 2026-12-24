@@ -1,5 +1,9 @@
 # Changelog
 
+## [2.24.0] - 2026-12-24
+### Añadido
+- **Secciones por televisor**: Admin → Pantalla TV → Diseño gana **«Secciones que muestra · TV 1/TV 2»** con un interruptor por sección: un televisor puede mostrar solo Bebidas y el otro las comidas. Con todas marcadas muestra la cartelera completa (incluidas las secciones nuevas); desmarcar una deja seleccionadas las demás. El contenido se sigue armando una vez en «Contenido» y los ids de sección ahora viajan en el guardado para conservarse entre guardados. Requiere el backend con `seccionIds` por perfil (desplegar backend primero o junto).
+
 ## [2.23.0] - 2026-12-24
 ### Añadido
 - **Las 4 plantillas TV elegidas**: Admin → Pantalla TV ofrece por perfil (TV 1/TV 2) **Grid naranja**, **Plato héroe + lista**, **Menú pizarra crema** y **Burbujas de sabor**, con datos reales de secciones/platos, precios $/Bs, sello AGOTADO y pantalla de pedidos listos; rotación mínimo 3 s. Requiere backend que acepte `heroe`/`burbujas`.

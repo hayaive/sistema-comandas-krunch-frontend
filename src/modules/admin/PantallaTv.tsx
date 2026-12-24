@@ -10,9 +10,10 @@ import { fotoSrc } from '../../lib/api'
 /* ADMIN · Pantalla TV (§6.9): EDITOR DE LA CARTELERA DIGITAL, en tres
    sub-pestañas — Contenido · Diseño · Vista previa — bajo una barra fija
    con el encendido, el selector de televisor y su dirección.
-   Hay DOS perfiles (TV 1 y TV 2): las SECCIONES (contenido) son
-   COMPARTIDAS entre ambos y cada televisor tiene su diseño (plantilla,
-   título, precios, pedidos listos y segundos por pantalla, mínimo 3).
+   Hay DOS perfiles (TV 1 y TV 2): el contenido se arma una vez y cada
+   televisor tiene su diseño (plantilla, título, precios, pedidos listos
+   y segundos por pantalla, mínimo 3) y elige QUÉ SECCIONES muestra
+   (ej. TV 1 comidas, TV 2 bebidas; sin selección = todas).
    Cada TV abre su dirección: /tv?tv=tv1 o /tv?tv=tv2. Cada cambio guarda
    la cartelera completa en la API (PUT /cartelera, raíz = tv1); la vista
    previa (iframe a la dirección del perfil elegido) la lee de la API
@@ -76,7 +77,7 @@ export function PantallaTv() {
   const [ayuda, setAyuda] = useState(false)
   const [busca, setBusca] = useState('')
   const [filtroCat, setFiltroCat] = useState('todas')
-  // Por índice: la API reasigna los ids de las secciones en cada guardado.
+  // Por índice para el destino del picker; el id de sección es estable.
   const [destinoIdx, setDestinoIdx] = useState(0)
   const [vista, setVista] = useState<'contenido' | 'diseno' | 'preview'>('contenido')
   // Qué televisor se está diseñando / previsualizando (el contenido es común).
@@ -165,16 +166,30 @@ export function PantallaTv() {
 
   const quitarSeccion = (si: number) => {
     if (destinoI === si) setDestinoIdx(0)
-    void guardar(conSecciones((secs) => secs.splice(si, 1)), 'Sección eliminada de la cartelera')
+    const borrada = secciones[si]
+    const sinSeccion = conSecciones((secs) => secs.splice(si, 1))
+    // La selección por televisor no debe apuntar a una sección borrada.
+    void guardar(
+      carteleraConPerfiles(
+        sinSeccion,
+        perfiles.map((pf) => ({
+          ...pf,
+          seccionIds: pf.seccionIds.filter((id) => id !== borrada?.id),
+        })),
+      ),
+      'Sección eliminada de la cartelera',
+    )
   }
 
   const nuevaSeccion = () => {
     setDestinoIdx(secciones.length)
     // La API exige título: nace con uno editable.
-    void guardar(conSecciones((secs) => secs.push({ id: `nueva-${secs.length}`, titulo: 'Nueva sección', platoIds: [] })))
+    void guardar(
+      conSecciones((secs) => secs.push({ id: crypto.randomUUID(), titulo: 'Nueva sección', platoIds: [] })),
+    )
   }
 
-  /** Diseño del perfil elegido; el otro televisor y las secciones no se tocan. */
+  /** Diseño/secciones del perfil elegido; el otro televisor no se toca. */
   const setPerfil = (parche: Partial<CarteleraPerfil>) =>
     void guardar(
       carteleraConPerfiles(
@@ -182,6 +197,22 @@ export function PantallaTv() {
         perfiles.map((p) => (p.id === perfil.id ? { ...p, ...parche } : p)),
       ),
     )
+
+  /* Secciones de este televisor: vacío = todas. Desmarcar una desde
+     «todas» deja seleccionadas las demás; marcarlas todas vuelve a
+     «todas» (vacío), para que una sección nueva salga sola. */
+  const muestraTodas = perfil.seccionIds.length === 0
+  const seccionVisible = (id: string) => muestraTodas || perfil.seccionIds.includes(id)
+  const alternarSeccion = (id: string, visible: boolean) => {
+    const actuales = muestraTodas ? secciones.map((s) => s.id) : perfil.seccionIds
+    const siguientes = visible
+      ? [...new Set([...actuales, id])]
+      : actuales.filter((x) => x !== id)
+    setPerfil({
+      seccionIds:
+        siguientes.length === secciones.length ? [] : siguientes,
+    })
+  }
 
   const copiarUrl = async () => {
     try {
@@ -250,9 +281,10 @@ export function PantallaTv() {
         {ayuda && (
           <p className="cfg-note tv-ayuda">
             En el navegador de cada televisor abre su dirección: <b>/tv?tv=tv1</b> en el primero y{' '}
-            <b>/tv?tv=tv2</b> en el segundo (la misma dirección de este sistema). Las <b>secciones de platos son
-            compartidas</b> entre las dos TV; la plantilla, el título, los precios y la rotación se ajustan por
-            televisor en «Diseño». Cada pantalla se actualiza sola al cambiar algo aquí, sin recargarla.
+            <b>/tv?tv=tv2</b> en el segundo (la misma dirección de este sistema). El contenido se arma una vez y
+            cada televisor elige <b>qué secciones muestra</b> (ej. bebidas en una y comidas en la otra), además de
+            su plantilla, título, precios y rotación, en «Diseño». Cada pantalla se actualiza sola al cambiar algo
+            aquí, sin recargarla.
           </p>
         )}
       </div>
@@ -274,8 +306,8 @@ export function PantallaTv() {
           <div className="cardbox fill">
             <h3>Agregar al contenido</h3>
             <p className="cfg-note tv-compartido">
-              Las secciones son <b>compartidas entre {perfiles[0].nombre} y {perfiles[1].nombre}</b>: lo que armes
-              aquí sale en las dos TV. Lo que cambia por televisor es el diseño (pestaña «Diseño»).
+              Aquí armas el contenido una sola vez. En la pestaña «Diseño» eliges <b>qué secciones muestra cada
+              televisor</b> (ej. {perfiles[0].nombre} las comidas y {perfiles[1].nombre} las bebidas) y su diseño.
             </p>
             <div className="pick-tools">
               <input
@@ -421,12 +453,12 @@ export function PantallaTv() {
       )}
 
       {vista === 'diseno' && (
-        <div className="split panel">
+        <div className="split panel tv-diseno">
           <div className="cardbox fill">
             <h3>Plantilla · {perfil.nombre}</h3>
             <p className="cfg-note tv-compartido">
               Este diseño es solo de <b>{perfil.nombre}</b> ({urlTv.replace(window.location.origin, '')}); el otro
-              televisor conserva el suyo. Las secciones de platos son compartidas.
+              televisor conserva el suyo, igual que sus secciones.
             </p>
             <div className="box-scroll tpl-grid">
               {PLANTILLAS.map((t) => (
@@ -523,6 +555,41 @@ export function PantallaTv() {
                 agotado por stock se muestra con el sello «Agotado» (en Fotográfica y Destacado se omite). La
                 rotación cambia de pantalla cada {perfil.segundosPorPantalla} s.
               </p>
+            </div>
+          </div>
+          <div className="cardbox fill">
+            <h3>Secciones que muestra · {perfil.nombre}</h3>
+            <p className="cfg-note tv-compartido">
+              Marca qué secciones salen en <b>{perfil.nombre}</b> (ej. solo Bebidas aquí y las comidas en el otro
+              televisor). Con <b>todas marcadas</b> muestra la cartelera completa, incluidas las secciones nuevas.
+            </p>
+            <div className="box-scroll">
+              {secciones.length === 0 && (
+                <p className="cfg-note">La cartelera no tiene secciones: crea la primera en «Contenido».</p>
+              )}
+              {secciones.map((s) => (
+                <label key={s.id} className="cfg-check">
+                  <span>
+                    {s.titulo} <small>({s.platoIds.length} platos)</small>
+                  </span>
+                  <span className="sw">
+                    <input
+                      type="checkbox"
+                      checked={seccionVisible(s.id)}
+                      disabled={ocupado}
+                      onChange={(e) => alternarSeccion(s.id, e.target.checked)}
+                    />
+                    <i />
+                  </span>
+                </label>
+              ))}
+              {secciones.length > 0 && (
+                <p className="cfg-note">
+                  {muestraTodas
+                    ? `${perfil.nombre} muestra todas las secciones.`
+                    : `${perfil.nombre} muestra ${perfil.seccionIds.length} de ${secciones.length} secciones.`}
+                </p>
+              )}
             </div>
           </div>
         </div>
