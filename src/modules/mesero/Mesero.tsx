@@ -196,10 +196,19 @@ export function Mesero({
   const enCocina = db.vivos?.cocina ?? '—'
   const porCobrar = db.vivos?.cobrar ?? '—'
 
-  /** Unidades de ese plato ya en líneas nuevas de la comanda (las de un
-      pedido en edición ya descontaron su stock al venderse). */
-  const enComandaNueva = (platoId: string) =>
-    lineas.filter((l) => l.platoId === platoId && !l.itemId).reduce((sum, l) => sum + l.cantidad, 0)
+  /** Unidades NUEVAS de ese plato frente a lo ya vendido: en edición, lo
+      que el pedido ya tenía descontó su stock al venderse, así que manda
+      la diferencia neta (quitar 2 y agregar 3 solo exige 1 en stock;
+      subir una línea existente de 1 a 3 exige 2). Sin edición, todo es nuevo. */
+  const enComandaNueva = (platoId: string) => {
+    const enComanda = lineas
+      .filter((l) => l.platoId === platoId)
+      .reduce((sum, l) => sum + l.cantidad, 0)
+    const yaVendido = (editando?.items ?? [])
+      .filter((i) => i.platoId === platoId)
+      .reduce((sum, i) => sum + i.cantidad, 0)
+    return Math.max(0, enComanda - yaVendido)
+  }
 
   const agregar = (plato: Plato, ev: React.MouseEvent) => {
     if (plato.agotadoPorStock) {
@@ -230,7 +239,7 @@ export function Mesero({
   const cambiarCantidad = (key: string, delta: number) => {
     if (delta > 0) {
       const linea = lineas.find((l) => l.key === key)
-      const plato = linea && !linea.itemId ? db.platos.find((p) => p.id === linea.platoId) : undefined
+      const plato = linea ? db.platos.find((p) => p.id === linea.platoId) : undefined
       if (plato?.stockCantidad != null && enComandaNueva(plato.id) >= plato.stockCantidad) {
         toast(`Solo quedan ${plato.stockCantidad} de «${plato.nombre}»`)
         return
@@ -245,15 +254,17 @@ export function Mesero({
 
   const enviar = async () => {
     if (!lineas.length) return
-    for (const l of lineas) {
-      if (l.itemId || !l.platoId) continue
-      const plato = db.platos.find((p) => p.id === l.platoId)
-      if (plato?.agotadoPorStock) {
-        toast(`«${plato.nombre}» se agotó: quítalo de la comanda`)
-        return
-      }
-      if (plato?.stockCantidad != null && enComandaNueva(plato.id) > plato.stockCantidad) {
-        toast(`Solo quedan ${plato.stockCantidad} de «${plato.nombre}»: ajusta la cantidad`)
+    for (const platoId of new Set(lineas.map((l) => l.platoId).filter(Boolean))) {
+      const plato = db.platos.find((p) => p.id === platoId)
+      if (!plato || plato.stockCantidad == null) continue
+      // Agotado solo bloquea si la comanda pide unidades nuevas de ese plato:
+      // editar sin tocarlo (o quitando) sigue permitido.
+      if (enComandaNueva(plato.id) > plato.stockCantidad) {
+        toast(
+          plato.agotadoPorStock
+            ? `«${plato.nombre}» se agotó: quítalo de la comanda`
+            : `Solo quedan ${plato.stockCantidad} de «${plato.nombre}»: ajusta la cantidad`,
+        )
         return
       }
     }
@@ -383,7 +394,7 @@ export function Mesero({
               ← Volver
             </button>
             <h2>Editar el pedido #{editando.numeroDia}</h2>
-            <p>Ajusta la comanda y guarda los cambios{editando.estado === 'cocina' ? ': cocina recibe la versión corregida.' : '.'}</p>
+            <p>Ajusta la comanda y guarda los cambios: cocina recibe la versión corregida.</p>
           </div>
         ) : (
           <div>
