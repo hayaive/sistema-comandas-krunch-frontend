@@ -1,23 +1,34 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { IconInstalar } from './icons'
 
-/* Botón «Instalar app» (PWA instalable, §15.6): visible mientras la app
-   NO esté instalada en este equipo; si ya está instalada, el botón sobra
-   (Elis 2026-12-24: seguía saliendo en el navegador con la app ya
-   instalada). Señales de instalada, en orden:
-   1. Se está corriendo como app (display-mode standalone / iOS).
-   2. getInstalledRelatedApps() la reporta — exige que el manifiesto se
-      declare a sí mismo en related_applications (platform webapp); sin
-      eso Chrome devuelve vacío aunque esté instalada.
-   3. Marca guardada en el equipo al abrir la app instalada o al
-      instalarla (la app instalada y la pestaña comparten almacenamiento
-      en Chrome). Si el navegador vuelve a ofrecer instalar
-      (beforeinstallprompt), es que ya no está: la marca se borra. */
+/* Botón «Instalar app» (PWA instalable, §15.6): visible solo cuando se
+   confirma que la app NO está instalada en este equipo. Elis
+   2026-12-24: en v2.26.1 el botón seguía saliendo en Chrome de
+   escritorio con la app instalada («Abrir en aplicación» en la barra).
+   Causa: en escritorio, getInstalledRelatedApps() solo reporta la PWA
+   instalada (Chrome/Edge 140+, mismo scope) si la entrada
+   related_applications trae el `id` ABSOLUTO de la app; sin `id`
+   resolvía vacío. El manifiesto ahora declara id absoluto
+   https://krunch.hayai.com.ve/ (el mismo que ya tenía la instalación,
+   derivado de start_url) en `id` y en related_applications.
+
+   Detección por estados, sin pedir borrar datos:
+   - 'verificando': al montar no se muestra nada hasta resolver.
+   - 'instalada': modo app (standalone/iOS), marca guardada en el
+     equipo, appinstalled, o getInstalledRelatedApps() la reporta.
+   - 'no-instalada': beforeinstallprompt (señal definitiva), o
+     getInstalledRelatedApps() resolvió vacío tras los rechequeos.
+   Rechequeos: al montar, a los 1.5 s, al volver el foco/visibilidad,
+   en pageshow y cuando otra ventana (la app instalada comparte
+   almacenamiento) guarda la marca (evento storage). Si el navegador
+   vuelve a ofrecer instalar, la marca se borra: fue desinstalada. */
 
 type EventoInstalar = Event & {
   prompt: () => Promise<void>
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>
 }
+
+type Estado = 'verificando' | 'instalada' | 'no-instalada'
 
 const CLAVE_INSTALADA = 'krunch-app-instalada'
 
@@ -43,8 +54,6 @@ const guardarMarca = (instalada: boolean) => {
   }
 }
 
-const yaInstalada = () => enModoApp() || marcaGuardada()
-
 const esIos = () => /iphone|ipad|ipod/i.test(navigator.userAgent)
 
 /* Captura temprana: beforeinstallprompt puede dispararse antes de que
@@ -64,36 +73,104 @@ if (typeof window !== 'undefined') {
   window.addEventListener('appinstalled', () => guardarMarca(true))
 }
 
+const estadoInicial = (): Estado => {
+  if (enModoApp() || marcaGuardada()) return 'instalada'
+  if (eventoGuardado) return 'no-instalada'
+  // iOS no tiene getInstalledRelatedApps ni beforeinstallprompt: el
+  // botón lleva los pasos de Safari y solo la marca lo oculta.
+  if (esIos()) return 'no-instalada'
+  return 'verificando'
+}
+
 export function InstalarApp({ className = '' }: { className?: string }) {
   const [evento, setEvento] = useState<EventoInstalar | null>(eventoGuardado)
-  const [instalada, setInstalada] = useState(yaInstalada)
+  const [estado, setEstado] = useState<Estado>(estadoInicial)
   const [verPasos, setVerPasos] = useState(false)
+  const estadoRef = useRef(estado)
+  estadoRef.current = estado
 
   useEffect(() => {
+    let vivo = true
+    const marcarInstalada = () => {
+      guardarMarca(true)
+      if (vivo) {
+        setEstado('instalada')
+        setEvento(null)
+      }
+    }
     const alPoder = (e: Event) => {
       e.preventDefault()
-      setInstalada(false)
+      if (!vivo) return
+      setEstado('no-instalada')
       setEvento(e as EventoInstalar)
     }
-    const alInstalar = () => {
-      guardarMarca(true)
-      setInstalada(true)
-      setEvento(null)
-    }
     oyentes.add(alPoder)
-    window.addEventListener('appinstalled', alInstalar)
-    // Si la app ya está instalada en este equipo, el botón sobra.
-    const nav = navigator as { getInstalledRelatedApps?: () => Promise<unknown[]> }
-    nav.getInstalledRelatedApps?.().then((apps) => {
-      if (apps.length > 0) alInstalar()
-    }).catch(() => {})
+    window.addEventListener('appinstalled', marcarInstalada)
+
+    /* Consulta al navegador. La ausencia solo se confirma en el
+       rechequeo de 1.5 s (el primer vacío puede ser el manifiesto
+       aún sin procesar tras un despliegue); un vacío tardío nunca
+       resucita el botón si ya se confirmó instalada. */
+    const consultar = async (confirmarAusencia: boolean) => {
+      if (enModoApp() || marcaGuardada()) {
+        marcarInstalada()
+        return
+      }
+      const nav = navigator as {
+        getInstalledRelatedApps?: () => Promise<Array<{ platform?: string }>>
+      }
+      if (!nav.getInstalledRelatedApps) {
+        if (confirmarAusencia && vivo && estadoRef.current === 'verificando') {
+          setEstado('no-instalada')
+        }
+        return
+      }
+      try {
+        const apps = await nav.getInstalledRelatedApps()
+        if (!vivo) return
+        if (apps.length > 0) marcarInstalada()
+        else if (confirmarAusencia && estadoRef.current === 'verificando') {
+          setEstado('no-instalada')
+        }
+      } catch {
+        if (confirmarAusencia && vivo && estadoRef.current === 'verificando') {
+          setEstado('no-instalada')
+        }
+      }
+    }
+
+    void consultar(false)
+    const rechequeo = window.setTimeout(() => void consultar(true), 1500)
+    // Red de seguridad: si la consulta se cuelga, el botón no queda
+    // perdido para quien sí necesita instalar.
+    const limite = window.setTimeout(() => {
+      if (vivo && estadoRef.current === 'verificando') setEstado('no-instalada')
+    }, 4000)
+
+    const alVolver = () => {
+      if (document.visibilityState === 'visible') void consultar(false)
+    }
+    const alStorage = (e: StorageEvent) => {
+      if (e.key === CLAVE_INSTALADA && e.newValue === '1') marcarInstalada()
+    }
+    window.addEventListener('focus', alVolver)
+    window.addEventListener('pageshow', alVolver)
+    document.addEventListener('visibilitychange', alVolver)
+    window.addEventListener('storage', alStorage)
     return () => {
+      vivo = false
+      window.clearTimeout(rechequeo)
+      window.clearTimeout(limite)
       oyentes.delete(alPoder)
-      window.removeEventListener('appinstalled', alInstalar)
+      window.removeEventListener('appinstalled', marcarInstalada)
+      window.removeEventListener('focus', alVolver)
+      window.removeEventListener('pageshow', alVolver)
+      document.removeEventListener('visibilitychange', alVolver)
+      window.removeEventListener('storage', alStorage)
     }
   }, [])
 
-  if (instalada) return null
+  if (estado !== 'no-instalada') return null
 
   const instalar = async () => {
     if (!evento) {
@@ -104,7 +181,7 @@ export function InstalarApp({ className = '' }: { className?: string }) {
     const { outcome } = await evento.userChoice
     if (outcome === 'accepted') {
       guardarMarca(true)
-      setInstalada(true)
+      setEstado('instalada')
       setEvento(null)
     }
   }
