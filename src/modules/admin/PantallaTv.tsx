@@ -23,11 +23,13 @@ import { fotoSrc } from '../../lib/api'
 /* Rotación por pantalla: desde el mínimo de 3 s (antes 5/9/12/15). */
 const SEGUNDOS = [3, 5, 9, 12, 15]
 
+/* Las 4 elegidas por Elis (2026-12-24). destacado/foto quedan en el tipo
+   por compatibilidad, ya no se ofrecen. */
 const PLANTILLAS: { id: CarteleraPlantilla; nombre: string; desc: string }[] = [
-  { id: 'grid', nombre: 'Grid', desc: '6 fotos grandes por pantalla.' },
-  { id: 'destacado', nombre: 'Destacado', desc: 'Un plato a pantalla completa que rota.' },
-  { id: 'menu', nombre: 'Menú con precios', desc: 'Carta por secciones, con precios en $ y Bs.' },
-  { id: 'foto', nombre: 'Fotográfica', desc: '3 fotos a pantalla completa.' },
+  { id: 'grid', nombre: 'Grid naranja', desc: '6 fotos grandes por pantalla sobre fondo naranja.' },
+  { id: 'heroe', nombre: 'Plato héroe + lista', desc: 'Foto grande a la izquierda y el resto del menú a la derecha.' },
+  { id: 'menu', nombre: 'Menú pizarra crema', desc: 'Carta editorial por secciones, precios en $ y Bs.' },
+  { id: 'burbujas', nombre: 'Burbujas de sabor', desc: '3 platos circulares flotando, legibles a distancia.' },
 ]
 
 /* La cartelera se diseña para una TV: se muestra el iframe a 1280×720 reales

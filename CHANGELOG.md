@@ -1,5 +1,9 @@
 # Changelog
 
+## [2.23.0] - 2026-12-24
+### Añadido
+- **Las 4 plantillas TV elegidas**: Admin → Pantalla TV ofrece por perfil (TV 1/TV 2) **Grid naranja**, **Plato héroe + lista**, **Menú pizarra crema** y **Burbujas de sabor**, con datos reales de secciones/platos, precios $/Bs, sello AGOTADO y pantalla de pedidos listos; rotación mínimo 3 s. Requiere backend que acepte `heroe`/`burbujas`.
+
 ## [2.22.2] - 2026-12-24
 ### Corregido
 - **«Eliminar» en vez de «Anular»**: en En cocina, Por cobrar, Resumen e histórico el botón y los textos visibles dicen **Eliminar / Eliminado** (antes Anular/Anulado, residuo de una versión anterior). La ventana de confirmación pide el motivo igual y queda registrado; la lógica y el histórico interno no cambian.

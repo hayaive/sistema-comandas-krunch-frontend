@@ -101,3 +101,29 @@
 }
 .krunch .tv-plantilla-grid .tv-foot { color: rgba(255, 255, 255, .9); }
 .krunch .tv-plantilla-grid .tv-foot b { color: #fff; }
+
+/* Plantillas elegidas 2026-12-24: héroe + lista y burbujas */
+.krunch .tv-heroe { flex:1; display:grid; grid-template-columns:1.15fr 1fr; gap:18px; min-height:0; }
+.krunch .tv-heroe-foto { margin:0; position:relative; border-radius:26px; overflow:hidden; background:#fdf3e3; box-shadow:var(--sh-sm); }
+.krunch .tv-heroe-foto img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:block; }
+.krunch .tv-heroe-foto .sin-foto { position:absolute; inset:0; font-size:7rem; }
+.krunch .tv-heroe-foto.agotado img { filter:grayscale(.8); opacity:.55; }
+.krunch .tv-heroe-foto figcaption { position:absolute; left:0; right:0; bottom:0; padding:44px 24px 18px; color:#fff; background:linear-gradient(transparent, rgba(40,16,2,.82)); display:grid; gap:4px; justify-items:start; }
+.krunch .tv-heroe-foto .badge { background:var(--yel); color:#6b4300; font-weight:800; font-size:.75rem; letter-spacing:.09em; text-transform:uppercase; padding:4px 12px; border-radius:999px; }
+.krunch .tv-heroe-foto h3 { margin:0; font-size:2.4rem; font-weight:800; line-height:1.05; letter-spacing:-.02em; }
+.krunch .tv-heroe-foto .pr { display:flex; align-items:baseline; gap:12px; font-variant-numeric:tabular-nums; }
+.krunch .tv-heroe-foto .pr b { font-size:2.2rem; font-weight:800; }
+.krunch .tv-heroe-lista { background:#fff; border:1.5px solid #f7e8d2; border-radius:26px; box-shadow:var(--sh-sm); padding:20px 26px; display:flex; flex-direction:column; justify-content:center; gap:6px; }
+.krunch .tv-heroe .st-agotado, .krunch .tv-burbuja .st-agotado { background:#b6322b; color:#fff; font-size:.75rem; font-weight:800; letter-spacing:.08em; text-transform:uppercase; padding:4px 12px; border-radius:999px; }
+.krunch .tv-burbujas { flex:1; display:grid; grid-template-columns:repeat(3,1fr); gap:20px; align-items:center; min-height:0; padding:6px 10px; }
+.krunch .tv-burbuja { display:grid; justify-items:center; gap:10px; text-align:center; }
+.krunch .tv-burbuja.b1 { transform:translateY(-26px); }
+.krunch .tv-burbuja .foto { width:min(300px,22vw); aspect-ratio:1; border-radius:50%; overflow:hidden; background:#fdf3e3; border:8px solid #fff; box-shadow:0 24px 40px -18px rgba(90,32,0,.45); display:grid; place-items:center; }
+.krunch .tv-burbuja .foto img { width:100%; height:100%; object-fit:cover; display:block; }
+.krunch .tv-burbuja .sin-foto { font-size:5rem; }
+.krunch .tv-burbuja.agotado .foto img { filter:grayscale(.85); opacity:.5; }
+.krunch .tv-burbuja .nm { font-weight:800; font-size:1.45rem; line-height:1.15; }
+.krunch .tv-burbuja .pr { display:flex; align-items:baseline; gap:10px; font-variant-numeric:tabular-nums; }
+.krunch .tv-burbuja .pr b { color:var(--org); font-size:1.7rem; font-weight:800; }
+.krunch .tv-burbuja .pr span { color:var(--mut); font-weight:600; }
+.krunch .tv-plantilla-burbujas { background:linear-gradient(160deg,#fff6e9, #ffe3c2); }

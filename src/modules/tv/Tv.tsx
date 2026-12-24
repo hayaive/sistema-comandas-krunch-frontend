@@ -8,8 +8,9 @@ import { ActualizarApp } from '../../components/ActualizarApp'
 /* TV · Cartelera digital (ruta /tv, sin login: es la pantalla del local).
    Cada televisor abre su perfil: /tv?tv=tv1 o /tv?tv=tv2 (sin parámetro,
    tv1). Se arma desde Admin → Pantalla TV: SECCIONES compartidas de platos
-   y, por perfil, una de 4 PLANTILLAS (grid · destacado · menú con precios ·
-   fotográfica), título, precios y rotación. Las pantallas rotan cada
+   y, por perfil, una de las 4 PLANTILLAS elegidas (grid naranja · plato
+   héroe + lista · menú pizarra crema · burbujas; destacado/fotográfica
+   quedan por compatibilidad), título, precios y rotación. Las pantallas rotan cada
    `segundosPorPantalla` (mínimo 3 s); al final puede ir la pantalla de
    pedidos listos. Los precios salen en $ y en Bs con la tasa vigente (si
    «Mostrar precios» está activo) y el plato apagado o agotado por stock
@@ -52,6 +53,8 @@ type Slide =
   | { tipo: 'foto'; seccion: CarteleraSeccion; platos: Plato[] }
   | { tipo: 'destacado'; seccion: CarteleraSeccion; plato: Plato }
   | { tipo: 'menu'; seccion: CarteleraSeccion; platos: Plato[] }
+  | { tipo: 'heroe'; seccion: CarteleraSeccion; plato: Plato; resto: Plato[] }
+  | { tipo: 'burbujas'; seccion: CarteleraSeccion; platos: Plato[] }
   | { tipo: 'pedidos' }
   | { tipo: 'vacia' }
 
@@ -101,6 +104,16 @@ export function Tv() {
       const disp = todos.filter(disponible)
       for (let i = 0; i < disp.length; i += 3)
         slides.push({ tipo: 'foto', seccion: sec, platos: disp.slice(i, i + 3) })
+    } else if (cart.plantilla === 'heroe') {
+      // héroe = primer plato disponible (o el primero); lista = hasta 5 más
+      for (let i = 0; i < todos.length; i += 6) {
+        const tanda = todos.slice(i, i + 6)
+        const plato = tanda.find(disponible) ?? tanda[0]
+        slides.push({ tipo: 'heroe', seccion: sec, plato, resto: tanda.filter((x) => x !== plato).slice(0, 5) })
+      }
+    } else if (cart.plantilla === 'burbujas') {
+      for (let i = 0; i < todos.length; i += 3)
+        slides.push({ tipo: 'burbujas', seccion: sec, platos: todos.slice(i, i + 3) })
     } else if (cart.plantilla === 'destacado') {
       for (const plato of todos.filter(disponible))
         slides.push({ tipo: 'destacado', seccion: sec, plato })
@@ -248,6 +261,41 @@ export function Tv() {
                   <span className="st-agotado">Agotado</span>
                 )}
               </div>
+            ))}
+          </div>
+        )}
+
+        {actual.tipo === 'heroe' && (
+          <div className="tv-heroe">
+            <figure className={`tv-heroe-foto ${disponible(actual.plato) ? '' : 'agotado'}`}>
+              {actual.plato.fotoUrl ? <img src={fotoSrc(actual.plato.fotoUrl)} alt={actual.plato.nombre} /> : <span className="sin-foto" aria-hidden="true">{actual.plato.nombre.charAt(0)}</span>}
+              <figcaption>
+                <span className="badge">{actual.seccion.titulo || 'Destacado'}</span>
+                <h3>{actual.plato.nombre}</h3>
+                {cart.mostrarPrecios && <span className="pr"><b>{fmtPrecio(actual.plato.precio ?? actual.plato.precioUsd, actual.plato.moneda ?? 'usd')}</b><span>≈ {fmtEquivalente(actual.plato.precio ?? actual.plato.precioUsd, actual.plato.moneda ?? 'usd', tasa)}</span></span>}
+                {!disponible(actual.plato) && <span className="st-agotado">Agotado</span>}
+              </figcaption>
+            </figure>
+            <div className="tv-heroe-lista">
+              {actual.resto.map((p) => (
+                <div className={`tv-menu-row ${disponible(p) ? '' : 'agotado'}`} key={p.id}>
+                  <span className="nm">{p.nombre}</span><span className="dots" />
+                  {disponible(p) ? cart.mostrarPrecios && <span className="pr"><b>{fmtPrecio(p.precio ?? p.precioUsd, p.moneda ?? 'usd')}</b><span>≈ {fmtEquivalente(p.precio ?? p.precioUsd, p.moneda ?? 'usd', tasa)}</span></span> : <span className="st-agotado">Agotado</span>}
+                </div>
+              ))}
+              {actual.resto.length === 0 && <p className="cfg-note">Sin más platos en esta sección.</p>}
+            </div>
+          </div>
+        )}
+
+        {actual.tipo === 'burbujas' && (
+          <div className="tv-burbujas">
+            {actual.platos.map((p, i) => (
+              <article className={`tv-burbuja b${i} ${disponible(p) ? '' : 'agotado'}`} key={p.id}>
+                <span className="foto">{p.fotoUrl ? <img src={fotoSrc(p.fotoUrl)} alt={p.nombre} /> : <span className="sin-foto" aria-hidden="true">{p.nombre.charAt(0)}</span>}</span>
+                <span className="nm">{p.nombre}</span>
+                {disponible(p) ? cart.mostrarPrecios && <span className="pr"><b>{fmtPrecio(p.precio ?? p.precioUsd, p.moneda ?? 'usd')}</b><span>≈ {fmtEquivalente(p.precio ?? p.precioUsd, p.moneda ?? 'usd', tasa)}</span></span> : <span className="st-agotado">Agotado</span>}
+              </article>
             ))}
           </div>
         )}
