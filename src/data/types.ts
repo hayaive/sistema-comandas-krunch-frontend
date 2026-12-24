@@ -35,8 +35,25 @@ export interface Plato {
   disponible: boolean
   /** Interruptor «Mostrar en TV» (vista /tv). */
   enTv: boolean
+  /** Unidades en stock si se controla; null = sin control (se vende sin límite). */
+  stockCantidad: number | null
+  /** Derivado de la API: controla stock y llegó a 0 (no se puede agregar en el Mesero). */
+  agotadoPorStock: boolean
   orden: number
   creadoEl: string
+}
+
+/** Un movimiento del historial de stock de un plato (ajuste manual o venta). */
+export interface StockMovimiento {
+  id: string
+  /** + entra mercadería, − sale (venta, merma, ajuste). */
+  delta: number
+  motivo: string
+  /** Stock que quedó después del movimiento, si la API lo trae. */
+  stockResultante: number | null
+  creadoEl: string
+  /** Quién lo hizo, si la API lo trae. */
+  usuario: string | null
 }
 
 export type PedidoEstado = 'cocina' | 'cobrar' | 'pagado' | 'anulado'
@@ -181,13 +198,31 @@ export type CarteleraPlantilla = 'grid' | 'destacado' | 'menu' | 'foto'
 /** Una sección de la cartelera: un grupo ordenado de platos con su título. */
 export interface CarteleraSeccion { id: string; titulo: string; platoIds: string[] }
 
-/** Cartelera digital de la TV (§6.9): contenido por secciones + diseño. */
+/** Los dos televisores del local: cada uno abre /tv?tv=tv1 o /tv?tv=tv2. */
+export type CarteleraPerfilId = 'tv1' | 'tv2'
+
+/** Diseño propio de un televisor; las SECCIONES (contenido) son compartidas. */
+export interface CarteleraPerfil {
+  id: CarteleraPerfilId
+  nombre: string
+  plantilla: CarteleraPlantilla
+  titulo: string
+  mostrarPrecios: boolean
+  incluirPedidosListos: boolean
+  /** Rotación de pantallas; mínimo 3 s (lo valida la UI y la API). */
+  segundosPorPantalla: number
+}
+
+/** Cartelera digital de la TV (§6.9): secciones compartidas + un perfil de
+    diseño por televisor. Los campos de la raíz espejan el perfil tv1 por
+    compatibilidad (una TV vieja sin ?tv= lee la raíz / el perfil tv1). */
 export interface Cartelera {
   plantilla: CarteleraPlantilla
   titulo: string
   mostrarPrecios: boolean
   incluirPedidosListos: boolean
   segundosPorPantalla: number
+  perfiles: CarteleraPerfil[]
   secciones: CarteleraSeccion[]
 }
 

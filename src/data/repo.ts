@@ -12,6 +12,7 @@ import type {
   TasaHistorial, Usuario,
 } from './types'
 import { api, miPerfil, todas } from '../lib/api'
+import { normalizarCartelera, perfilesDe } from './cartelera'
 
 // La base vivía en localStorage hasta v1.2: se limpia la clave vieja al arrancar.
 try {
@@ -185,6 +186,7 @@ const vacia = (): DB => ({
       mostrarPrecios: true,
       incluirPedidosListos: true,
       segundosPorPantalla: 9,
+      perfiles: [],
       secciones: [],
     },
   },
@@ -219,7 +221,13 @@ const contarVivos = (pedidos: Pedido[]) => ({
 /** Cómo se carga cada recurso desde la API. */
 const cargas = {
   catalogo: async (): Promise<Partial<DB>> => {
-    const [categorias, platos] = await Promise.all([todas<Categoria>('/categorias'), todas<Plato>('/platos')])
+    const [categorias, crudos] = await Promise.all([todas<Categoria>('/categorias'), todas<Plato>('/platos')])
+    // Sin control de stock (o API anterior): null/false, el flujo de siempre.
+    const platos = crudos.map((p) => ({
+      ...p,
+      stockCantidad: p.stockCantidad ?? null,
+      agotadoPorStock: p.agotadoPorStock ?? (p.stockCantidad != null && p.stockCantidad <= 0),
+    }))
     return { categorias, platos }
   },
   pedidos: async (): Promise<Partial<DB>> => {
@@ -251,7 +259,10 @@ const cargas = {
     const c = await api.get<Pick<DB['config'], 'nombreNegocio' | 'datosTicket' | 'ticketAnchoMm'>>('/configuracion')
     return { config: c as DB['config'] }
   },
-  cartelera: async (): Promise<Partial<DB>> => (puede('tv') ? carteleraAParche(await api.get<CarteleraApi>('/cartelera')) : {}),
+  cartelera: async (): Promise<Partial<DB>> =>
+    puede('tv')
+      ? carteleraAParche(await api.get<CarteleraApi>('/cartelera'), current.config.cartelera.perfiles)
+      : {},
   usuarios: async (): Promise<Partial<DB>> => {
     if (!puede('usuarios')) return {}
     const [roles, usuarios] = await Promise.all([todas<Rol>('/roles'), todas<UsuarioApi>('/usuarios')])
@@ -261,8 +272,21 @@ const cargas = {
 }
 export type Recurso = keyof typeof cargas
 
-export const carteleraAParche = ({ tvActiva, ...cartelera }: CarteleraApi): Partial<DB> => ({
-  config: { tvActiva, cartelera } as DB['config'],
+export const carteleraAParche = (
+  { tvActiva, ...cartelera }: CarteleraApi,
+  perfilesPrevios: Cartelera['perfiles'] = [],
+): Partial<DB> => ({
+  // Si la API aún no devuelve perfiles, se conservan los que ya tenía la UI
+  // (la raíz que sí devuelve manda sobre tv1 al normalizar).
+  config: {
+    tvActiva,
+    cartelera: normalizarCartelera({
+      ...cartelera,
+      perfiles: cartelera.perfiles?.length
+        ? cartelera.perfiles
+        : perfilesDe({ ...cartelera, perfiles: perfilesPrevios.filter((p) => p.id === 'tv2') }),
+    }),
+  } as DB['config'],
 })
 
 /* Un sondeo lento no debe pisar una recarga más nueva del mismo recurso. */

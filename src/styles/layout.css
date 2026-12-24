@@ -72,7 +72,9 @@ body { overflow: hidden; }
 }
 .krunch .list-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 2px 6px 10px 2px; }
 .krunch .list-scroll.cols {
-  display: grid; grid-template-columns: repeat(auto-fill, minmax(680px, 1fr)); column-gap: 12px; align-content: start;
+  /* 900 px: la fila de plato lleva precio, TV, stock y acciones; con menos
+     ancho el nombre se truncaba a «Pep…» y el precio se montaba encima. */
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(min(900px, 100%), 1fr)); column-gap: 12px; align-content: start;
 }
 .krunch .mrow { margin-bottom: 8px; padding: 8px 12px 8px 8px; }
 .krunch .mrow .th { width: 52px; height: 40px; }

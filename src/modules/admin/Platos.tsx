@@ -1,9 +1,9 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useDb } from '../../data/store'
 import { getSnapshot } from '../../data/repo'
-import { asignarIconoCategoria, borrarCategoria, borrarFotoPlato, borrarPlato, guardarCartelera, guardarCategoria, guardarPlato, intercambiarCategorias, subirFotoPlato, tienePermiso } from '../../data/actions'
+import { ajustarStock, asignarIconoCategoria, borrarCategoria, borrarFotoPlato, borrarPlato, guardarCartelera, guardarCategoria, guardarPlato, historialStock, intercambiarCategorias, subirFotoPlato, tienePermiso } from '../../data/actions'
 import { fotoSrc, mensajeError } from '../../lib/api'
-import type { MonedaPrecio, Plato, Usuario } from '../../data/types'
+import type { MonedaPrecio, Plato, StockMovimiento, Usuario } from '../../data/types'
 import { aBs, aUsd, fmtBs, fmtEquivalente, fmtInput, fmtUsd, parseDecimal, parseMonto } from '../../lib/format'
 import { useAccion, useToast } from '../../components/Toast'
 import { SubTabs } from '../../components/SubTabs'
@@ -29,6 +29,161 @@ function carteleraCon(platoId: string, on: boolean) {
   return { ...c, secciones: c.secciones.map((s, i) => (i === 0 ? { ...s, platoIds: [...s.platoIds, platoId] } : s)) }
 }
 
+
+const fmtFechaMov = (iso: string) => {
+  const d = new Date(iso)
+  return Number.isNaN(d.getTime())
+    ? iso
+    : d.toLocaleString('es-VE', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
+}
+
+/** Ajustar stock: entra (+) o sale (−) mercadería con motivo, y debajo el
+    historial básico de movimientos del plato. */
+function StockModal({ plato, onClose }: { plato: Plato; onClose: () => void }) {
+  const toast = useToast()
+  const { ocupado, run } = useAccion()
+  const [signo, setSigno] = useState<1 | -1>(1)
+  const [cantidad, setCantidad] = useState('')
+  const [motivo, setMotivo] = useState('')
+  const [historial, setHistorial] = useState<StockMovimiento[] | null>(null)
+  const [errorHist, setErrorHist] = useState('')
+  const [recarga, setRecarga] = useState(0)
+  const quedan = plato.stockCantidad ?? 0
+
+  useEffect(() => {
+    let vigente = true
+    setErrorHist('')
+    historialStock(plato.id)
+      .then((h) => vigente && setHistorial(h))
+      .catch((e) => vigente && setErrorHist(mensajeError(e)))
+    return () => {
+      vigente = false
+    }
+  }, [plato.id, recarga])
+
+  const aplicar = async (e: React.FormEvent) => {
+    e.preventDefault()
+    const n = Number(cantidad)
+    if (!Number.isInteger(n) || n <= 0) {
+      toast('Escribe una cantidad entera mayor que 0')
+      return
+    }
+    if (!motivo.trim()) {
+      toast('Escribe el motivo del ajuste (queda en el historial)')
+      return
+    }
+    if (signo < 0 && n > quedan) {
+      toast(`No puedes quitar ${n}: de «${plato.nombre}» quedan ${quedan}`)
+      return
+    }
+    const ok = await run(
+      () => ajustarStock(plato.id, signo * n, motivo).then(() => true),
+      `Stock de «${plato.nombre}» actualizado`,
+    )
+    if (ok !== undefined) {
+      setCantidad('')
+      setMotivo('')
+      setRecarga((r) => r + 1)
+    }
+  }
+
+  return (
+    <div className="veil on stock-veil" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div
+        className="cardbox fill side-form stock-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Ajustar stock de ${plato.nombre}`}
+        style={{ width: 'min(520px,100%)', maxHeight: '92dvh', overflowY: 'auto' }}
+      >
+        <h3>
+          Ajustar stock · {plato.nombre}
+          <button type="button" className="uperm-btn x-close" onClick={onClose} aria-label="Cerrar ajuste de stock">
+            ×
+          </button>
+        </h3>
+        <p className="stock-actual">
+          {plato.agotadoPorStock || quedan <= 0 ? (
+            <span className="stock-badge agotado">Agotado</span>
+          ) : (
+            <span className={`stock-badge ${quedan <= 5 ? 'bajo' : ''}`}>Stock: {quedan}</span>
+          )}
+          <span>El ajuste queda registrado con su motivo.</span>
+        </p>
+        <form className="stock-form" onSubmit={aplicar}>
+          <div className="stock-signo" role="group" aria-label="Tipo de ajuste">
+            <button type="button" className={signo === 1 ? 'on' : ''} aria-pressed={signo === 1} onClick={() => setSigno(1)}>
+              + Agregar
+            </button>
+            <button type="button" className={signo === -1 ? 'on' : ''} aria-pressed={signo === -1} onClick={() => setSigno(-1)}>
+              − Quitar
+            </button>
+          </div>
+          <label>
+            Cantidad
+            <input
+              type="number"
+              inputMode="numeric"
+              min={1}
+              step={1}
+              autoFocus
+              placeholder="Ej.: 12"
+              value={cantidad}
+              onChange={(e) => setCantidad(e.target.value)}
+              required
+            />
+          </label>
+          <label>
+            Motivo
+            <input
+              placeholder={signo === 1 ? 'Ej.: llegó mercadería' : 'Ej.: merma / se dañó'}
+              value={motivo}
+              onChange={(e) => setMotivo(e.target.value)}
+              maxLength={120}
+              required
+            />
+          </label>
+          <button type="submit" className="stock-aplicar" disabled={ocupado}>
+            {ocupado ? 'Guardando…' : signo === 1 ? 'Agregar al stock' : 'Quitar del stock'}
+          </button>
+        </form>
+        <h4 className="stock-hist-titulo">Últimos movimientos</h4>
+        {historial === null && !errorHist && <p className="cfg-note">Cargando historial…</p>}
+        {errorHist && (
+          <p className="cfg-note" role="alert">
+            No se pudo cargar el historial: {errorHist}{' '}
+            <button type="button" className="uperm-btn" onClick={() => setRecarga((r) => r + 1)}>
+              Reintentar
+            </button>
+          </p>
+        )}
+        {historial !== null && historial.length === 0 && (
+          <p className="cfg-note">Todavía no hay movimientos registrados para este plato.</p>
+        )}
+        {historial !== null && historial.length > 0 && (
+          <ul className="stock-hist">
+            {historial.slice(0, 10).map((m) => (
+              <li key={m.id}>
+                <span className={`stock-delta ${m.delta >= 0 ? 'entra' : 'sale'}`}>
+                  {m.delta >= 0 ? `+${m.delta}` : `−${Math.abs(m.delta)}`}
+                </span>
+                <span className="stock-hist-inf">
+                  <b>{m.motivo || 'Sin motivo'}</b>
+                  <small>
+                    {m.creadoEl ? fmtFechaMov(m.creadoEl) : ''}
+                    {m.usuario ? ` · ${m.usuario}` : ''}
+                    {m.stockResultante != null ? ` · quedaron ${m.stockResultante}` : ''}
+                  </small>
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
+  )
+}
+
 export function Platos({ usuario }: { usuario: Usuario }) {
   const db = useDb()
   const toast = useToast()
@@ -47,6 +202,9 @@ export function Platos({ usuario }: { usuario: Usuario }) {
   const [fotoNueva, setFotoNueva] = useState<string | null>(null)
   const [quitarFoto, setQuitarFoto] = useState(false)
   const [nuevaCat, setNuevaCat] = useState('')
+  const [controlarStock, setControlarStock] = useState(false)
+  const [stockCantidad, setStockCantidad] = useState('')
+  const [stockDe, setStockDe] = useState<Plato | null>(null)
   const [vista, setVista] = useState<'menu' | 'categorias'>('menu')
   const [iconoDe, setIconoDe] = useState<string | null>(null)
   // Guardado atómico (auditoría 2026-12-20): si el plato nuevo ya se creó
@@ -71,6 +229,8 @@ export function Platos({ usuario }: { usuario: Usuario }) {
     setFotoUrl(FOTOS_SEMILLA[0])
     setFotoNueva(null)
     setQuitarFoto(false)
+    setControlarStock(false)
+    setStockCantidad('')
     setFormAbierto(true)
   }
 
@@ -84,6 +244,8 @@ export function Platos({ usuario }: { usuario: Usuario }) {
     setFotoUrl(p.fotoUrl)
     setFotoNueva(null)
     setQuitarFoto(false)
+    setControlarStock(p.stockCantidad != null)
+    setStockCantidad(p.stockCantidad != null ? String(p.stockCantidad) : '')
     setFormAbierto(true)
   }
 
@@ -114,6 +276,11 @@ export function Platos({ usuario }: { usuario: Usuario }) {
       toast('Completa nombre, categoría y un precio válido')
       return
     }
+    const stockNum = controlarStock ? Number(stockCantidad) : null
+    if (controlarStock && (!Number.isInteger(stockNum) || (stockNum as number) < 0)) {
+      toast('Escribe la cantidad en stock: un entero de 0 en adelante')
+      return
+    }
     const datos = {
       nombre: nombre.trim(),
       categoriaId,
@@ -121,6 +288,8 @@ export function Platos({ usuario }: { usuario: Usuario }) {
       moneda,
       // Con foto nueva, fotoUrl la pone la subida; sin ella, la elegida (o vacía si la quitó).
       fotoUrl: fotoNueva ? (editando?.fotoUrl ?? '') : quitarFoto ? '' : fotoUrl,
+      // Sin «Controlar stock» va null: el plato se vende sin límite, como siempre.
+      stockCantidad: stockNum,
     }
     const trasGuardar = async (plato: Plato) => {
       if (fotoNueva) await subirFotoPlato(plato.id, fotoNueva)
@@ -204,7 +373,7 @@ export function Platos({ usuario }: { usuario: Usuario }) {
         <div className="split panel one">
         <div className="list-scroll cols">
         {lista.map((p) => (
-          <div className="mrow" key={p.id}>
+          <div className="mrow mrow-plato" key={p.id}>
             {p.fotoUrl ? (
               <img className="th" src={fotoSrc(p.fotoUrl)} alt="" />
             ) : (
@@ -213,6 +382,19 @@ export function Platos({ usuario }: { usuario: Usuario }) {
             <div className="inf">
               <b>{p.nombre}</b>
               <span>{categorias.find((c) => c.id === p.categoriaId)?.nombre}</span>
+              {p.stockCantidad != null &&
+                (p.agotadoPorStock || p.stockCantidad <= 0 ? (
+                  <span className="stock-badge agotado" title="Controla stock y llegó a 0: el Mesero no lo puede agregar">
+                    Agotado
+                  </span>
+                ) : (
+                  <span
+                    className={`stock-badge ${p.stockCantidad <= 5 ? 'bajo' : ''}`}
+                    title={p.stockCantidad <= 5 ? 'Quedan pocos: el Mesero ve el aviso' : 'Unidades en stock'}
+                  >
+                    Stock: {p.stockCantidad}
+                  </span>
+                ))}
             </div>
             <label style={{ display: 'flex', alignItems: 'center', gap: 6, color: 'var(--mut)', fontSize: '.85rem', fontWeight: 700 }}>
               <select
@@ -280,6 +462,17 @@ export function Platos({ usuario }: { usuario: Usuario }) {
                 <i />
               </span>
             </label>
+            {p.stockCantidad != null && (
+              <button
+                type="button"
+                className="uperm-btn"
+                disabled={ocupado}
+                onClick={() => setStockDe(p)}
+                title={`Agregar o quitar unidades de ${p.nombre}, con historial`}
+              >
+                Ajustar stock
+              </button>
+            )}
             <button type="button" className="uperm-btn" onClick={() => abrirEditar(p)}>
               Editar
             </button>
@@ -383,6 +576,47 @@ export function Platos({ usuario }: { usuario: Usuario }) {
                 parseMonto(precio) > 0 &&
                 ` Hoy equivale a ≈ ${fmtEquivalente(parseMonto(precio), moneda, db.config.tasaBcv)}.`}
             </p>
+            <div className="stock-ficha">
+              <label className="cfg-check">
+                <span>Controlar stock</span>
+                <span className="sw">
+                  <input
+                    type="checkbox"
+                    checked={controlarStock}
+                    onChange={(e) => {
+                      setControlarStock(e.target.checked)
+                      if (e.target.checked && stockCantidad === '') setStockCantidad('0')
+                    }}
+                  />
+                  <i />
+                </span>
+              </label>
+              {controlarStock && (
+                <label className="stock-cantidad">
+                  Cantidad en stock
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min={0}
+                    step={1}
+                    placeholder="Ej.: 20"
+                    value={stockCantidad}
+                    onChange={(e) => setStockCantidad(e.target.value)}
+                    required
+                  />
+                </label>
+              )}
+              <p className="cfg-note" style={{ margin: 0 }}>
+                {controlarStock
+                  ? 'Cada venta descuenta una unidad. Al llegar a 0 el plato se muestra «Agotado» y el Mesero no lo puede agregar; con 5 o menos avisa «Quedan N».'
+                  : 'Sin control, el plato se vende sin límite, como siempre.'}
+              </p>
+              {editando && editando.stockCantidad != null && controlarStock && (
+                <button type="button" className="uperm-btn" onClick={() => setStockDe(editando)}>
+                  Ajustar stock con motivo e historial
+                </button>
+              )}
+            </div>
             <button type="submit" disabled={ocupado}>{ocupado ? 'Guardando…' : editando ? 'Guardar' : 'Agregar'}</button>
           </form>
           <div className="foto-picker">
@@ -578,6 +812,12 @@ export function Platos({ usuario }: { usuario: Usuario }) {
         <p className="cfg-note">Las categorías salen como burbujas en el Mesero, en el orden que fijes aquí. Con el botón «Icono» eliges su icono 3D; sin icono, la burbuja muestra la foto del primer plato.</p>
         </div>
         </div>
+      )}
+      {stockDe && (
+        <StockModal
+          plato={db.platos.find((p) => p.id === stockDe.id) ?? stockDe}
+          onClose={() => setStockDe(null)}
+        />
       )}
     </>
   )

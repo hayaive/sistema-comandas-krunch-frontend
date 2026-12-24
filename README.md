@@ -53,30 +53,36 @@ backend (`ADMIN_USERNAME` / `ADMIN_PASSWORD`).
   - Resumen (permiso `cifras`): ventas del día, registro de cobros con la
     tasa de cada uno, anulaciones con motivo, historial de días cerrados.
   - Platos (permiso `platos`): barra fija con buscador, filtro y
-    «+ Nuevo plato»; alta/edición, disponibilidad, foto y visibilidad en TV.
+    «+ Nuevo plato»; alta/edición, disponibilidad, foto, visibilidad en TV
+    y **control de stock opcional** por plato (cantidad en la ficha, badge
+    en la lista y ajuste con motivo e historial; agotado = no se vende).
   - Usuarios (permiso `usuarios`): alta y edición de usuarios (nombre,
     usuario, contraseña, rol, activo) y roles con su matriz de permisos.
   - Tasa BCV (permiso `tasa`): tasa vigente y su cambio, con **historial
     inmutable** (fecha, tasa anterior, tasa nueva y quién la cambió), más la
     configuración del negocio y el ancho de tickera (58/80 mm).
   - Pantalla TV (permiso `tv`): **editor de la cartelera digital** —
-    interruptor general, vista previa 16:9 en vivo, contenido por
-    secciones ordenables y diseño (ver el punto TV de abajo).
+    interruptor general, selector **TV 1 / TV 2** con la dirección propia
+    de cada televisor, vista previa 16:9 en vivo del perfil elegido,
+    contenido por secciones ordenables y diseño por TV (ver abajo).
   - Métodos de Pago (permisos `tasa` o `cifras`): catálogo configurable
     (alta y activación) que Caja puede cobrar.
 - **TV** (ruta `/tv`, sin acceso): **cartelera digital** editable desde
   Admin → Pantalla TV, al estilo del módulo «Publicidad» de Guaros Wok.
-  El contenido se arma por **secciones** ordenables (agregar platos sueltos
-  o la categoría completa, reordenar y quitar; lo que entra o sale mueve
-  también el interruptor «En TV» de cada plato). El **diseño** es una de
-  4 plantillas: **Grid** (6 fotos por pantalla), **Destacado** (un plato a
-  pantalla completa que rota), **Menú con precios** (carta por secciones)
-  y **Fotográfica** (3 fotos a pantalla completa). Título propio, precios
-  en $ y Bs con la tasa del día (se pueden ocultar), sello «Agotado» en el
-  plato apagado, **pantalla de pedidos listos** opcional al final de la
-  rotación y segundos por pantalla configurables (5/9/12/15). La pestaña
-  trae **vista previa 16:9 en vivo**: cada cambio se refleja al instante
-  en la TV abierta, sin recargarla.
+  Hay **dos perfiles, TV 1 y TV 2**: cada televisor abre su dirección
+  (`/tv?tv=tv1` o `/tv?tv=tv2`; sin parámetro, TV 1). El contenido se arma
+  por **secciones** ordenables **compartidas entre las dos TV** (agregar
+  platos sueltos o la categoría completa, reordenar y quitar; lo que entra
+  o sale mueve también el interruptor «En TV» de cada plato). El **diseño
+  es por televisor**: una de 4 plantillas (**Grid** 6 fotos por pantalla,
+  **Destacado** un plato a pantalla completa que rota, **Menú con precios**
+  carta por secciones y **Fotográfica** 3 fotos a pantalla completa),
+  título propio, precios en $ y Bs con la tasa del día (se pueden ocultar),
+  sello «Agotado» en el plato apagado o agotado por stock, **pantalla de
+  pedidos listos** opcional al final de la rotación y segundos por
+  pantalla configurables (mínimo 3). La pestaña trae **vista previa 16:9
+  en vivo** del perfil elegido: cada cambio se refleja al instante en la
+  TV abierta, sin recargarla.
 
 Regla de oro: **los precios viven en $; los bolívares siempre se calculan
 con la tasa vigente**, y quien no tenga el permiso de cifras no ve ninguna
@@ -91,7 +97,7 @@ cifra de ventas en ningún módulo.
   memoria según los permisos del usuario y mapea la forma de la API a los
   tipos de `src/data/types.ts`; `src/data/actions.ts` son las mutaciones.
 - Entre equipos: Caja, Mesero y la tasa se refrescan cada 8 s (polling), y
-  `/tv` lee `GET /tv` (público) con el mismo intervalo.
+  `/tv` lee `GET /tv?perfil=tv1|tv2` (público) con el mismo intervalo.
 
 ## Despliegue (Vercel / Netlify / Railway)
 

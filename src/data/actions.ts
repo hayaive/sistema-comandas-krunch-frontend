@@ -3,7 +3,8 @@
    lo que devuelve el servidor. Números de pedido, totales, tasas congeladas
    y cierres los calcula la API, nunca el cliente. Los errores se propagan
    con el mensaje de la API para mostrarlos en el toast. */
-import type { Cartelera, Categoria, Cierre, MetodoPago, Pago, Pedido, Permiso, Plato, Rol, Usuario } from './types'
+import type { Cartelera, Categoria, Cierre, MetodoPago, Pago, Pedido, Permiso, Plato, Rol, StockMovimiento, Usuario } from './types'
+import { carteleraConPerfiles, perfilesDe, SEGUNDOS_MINIMOS } from './cartelera'
 import { api } from '../lib/api'
 import {
   aCierre, aPago, aPedido, aplicar, carteleraAParche, getSnapshot, refrescar,
@@ -25,7 +26,8 @@ export async function enviarPedido(lineas: CartLinea[], referencia: string, nota
       notaGeneral: notaGeneral.trim(),
     }),
   )
-  void refrescar('pedidos').catch(() => {})
+  // El catálogo también: vender descuenta stock y el Mesero debe verlo ya.
+  void refrescar('pedidos', 'catalogo').catch(() => {})
   return pedido
 }
 
@@ -53,7 +55,7 @@ export async function editarPedido(
       notaGeneral: notaGeneral.trim(),
     }),
   )
-  await refrescar('pedidos')
+  await refrescar('pedidos', 'catalogo')
   return pedido
 }
 
@@ -126,7 +128,7 @@ export async function anularPedido(pedidoId: string, motivo: string): Promise<vo
     void refrescar('pedidos', 'pagos').catch(() => {})
     throw e
   }
-  void refrescar('pedidos', 'pagos').catch(() => {})
+  void refrescar('pedidos', 'pagos', 'catalogo').catch(() => {})
 }
 
 /** Cierra la jornada abierta y abre la siguiente (409 si quedan pedidos en cocina o por cobrar). */
@@ -158,7 +160,8 @@ export async function guardarNegocio(cambios: Partial<{ nombreNegocio: string; d
 
 /* ------------------------------ catálogo ------------------------------ */
 
-type PlatoDatos = Omit<Plato, 'id' | 'creadoEl' | 'precio'>
+/* agotadoPorStock lo deriva la API del stock: nunca se envía. */
+type PlatoDatos = Omit<Plato, 'id' | 'creadoEl' | 'precio' | 'agotadoPorStock'>
 
 /** Crea (sin id) o actualiza un plato. Devuelve el plato que guardó la API. */
 export async function guardarPlato(id: string | null, datos: Partial<PlatoDatos>): Promise<Plato> {
@@ -187,6 +190,40 @@ export async function borrarFotoPlato(id: string): Promise<void> {
 export async function borrarPlato(id: string): Promise<void> {
   await api.del(`/platos/${id}`)
   await refrescar('catalogo')
+}
+
+/** Ajuste manual de stock (+ entra, − sale) con motivo, registrado en el historial. */
+export async function ajustarStock(platoId: string, delta: number, motivo: string): Promise<void> {
+  await api.post(`/platos/${platoId}/stock/ajuste`, { delta, motivo: motivo.trim() })
+  await refrescar('catalogo')
+}
+
+/* El historial se lee tolerante a los nombres de campo: lo que importa en
+   pantalla es cuánto se movió, por qué, cuándo y cuánto quedó. */
+type MovimientoApi = Record<string, unknown>
+const textoDe = (v: unknown): string | null =>
+  typeof v === 'string' && v.trim() ? v : v && typeof v === 'object' && 'nombre' in v ? textoDe((v as { nombre: unknown }).nombre) : null
+const numeroDe = (...vs: unknown[]): number | null => {
+  for (const v of vs) if (typeof v === 'number' && Number.isFinite(v)) return v
+  return null
+}
+
+/** Últimos movimientos de stock del plato, del más reciente al más viejo. */
+export async function historialStock(platoId: string): Promise<StockMovimiento[]> {
+  const r = await api.get<MovimientoApi[] | { items?: MovimientoApi[]; movimientos?: MovimientoApi[] }>(
+    `/platos/${platoId}/stock/historial`,
+  )
+  const lista = Array.isArray(r) ? r : (r.items ?? r.movimientos ?? [])
+  return lista
+    .map((m, i): StockMovimiento => ({
+      id: textoDe(m.id) ?? `mov-${i}`,
+      delta: numeroDe(m.delta, m.cantidad, m.movimiento) ?? 0,
+      motivo: textoDe(m.motivo) ?? textoDe(m.razon) ?? textoDe(m.descripcion) ?? textoDe(m.tipo) ?? textoDe(m.origen) ?? '',
+      stockResultante: numeroDe(m.stockResultante, m.cantidadResultante, m.stockNuevo, m.nuevoStock, m.stockDespues, m.saldo),
+      creadoEl: textoDe(m.creadoEl) ?? textoDe(m.creadoEn) ?? textoDe(m.fecha) ?? textoDe(m.createdAt) ?? '',
+      usuario: textoDe(m.usuarioNombre) ?? textoDe(m.creadoPorNombre) ?? textoDe(m.usuario) ?? textoDe(m.creadoPor),
+    }))
+    .sort((a, b) => Date.parse(b.creadoEl) - Date.parse(a.creadoEl))
 }
 
 export async function guardarCategoria(id: string | null, datos: Partial<Omit<Categoria, 'id'>>): Promise<void> {
@@ -261,21 +298,32 @@ export async function guardarMetodo(id: string | null, datos: Partial<Omit<Metod
   await refrescar('metodos')
 }
 
-/** Reemplaza la cartelera completa. La API sincroniza `platos.enTv` con la membresía. */
+/** Reemplaza la cartelera completa: secciones compartidas + perfiles TV 1/TV 2.
+    La raíz del PUT espeja tv1 por compatibilidad; la API sincroniza
+    `platos.enTv` con la membresía de las secciones. */
 export async function guardarCartelera(cart: Cartelera, tvActiva = getSnapshot().config.tvActiva): Promise<void> {
+  const normalizada = carteleraConPerfiles(cart, perfilesDe(cart))
+  const corto = normalizada.perfiles.find(
+    (p) => !Number.isFinite(p.segundosPorPantalla) || p.segundosPorPantalla < SEGUNDOS_MINIMOS,
+  )
+  if (corto)
+    throw new Error(
+      `${corto.nombre}: los segundos por pantalla deben ser ${SEGUNDOS_MINIMOS} o más. No se guardó nada.`,
+    )
   // Optimista: la vista se mueve al instante y luego queda lo que guardó el servidor.
-  aplicar((db) => ({ config: { ...db.config, cartelera: cart, tvActiva } }))
+  aplicar((db) => ({ config: { ...db.config, cartelera: normalizada, tvActiva } }))
   try {
     const r = await api.put<CarteleraApi>('/cartelera', {
       tvActiva,
-      plantilla: cart.plantilla,
-      titulo: cart.titulo,
-      mostrarPrecios: cart.mostrarPrecios,
-      incluirPedidosListos: cart.incluirPedidosListos,
-      segundosPorPantalla: cart.segundosPorPantalla,
-      secciones: cart.secciones.map((s) => ({ titulo: s.titulo, platoIds: s.platoIds })),
+      plantilla: normalizada.plantilla,
+      titulo: normalizada.titulo,
+      mostrarPrecios: normalizada.mostrarPrecios,
+      incluirPedidosListos: normalizada.incluirPedidosListos,
+      segundosPorPantalla: normalizada.segundosPorPantalla,
+      perfiles: normalizada.perfiles,
+      secciones: normalizada.secciones.map((s) => ({ titulo: s.titulo, platoIds: s.platoIds })),
     })
-    aplicar(carteleraAParche(r))
+    aplicar(carteleraAParche(r, normalizada.perfiles))
   } catch (e) {
     void refrescar('cartelera').catch(() => {})
     throw e
