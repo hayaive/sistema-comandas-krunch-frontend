@@ -6,13 +6,15 @@ import { fotoSrc } from '../../lib/api'
 import { ActualizarApp } from '../../components/ActualizarApp'
 
 /* TV · Cartelera digital (ruta /tv, sin login: es la pantalla del local).
-   Se arma desde Admin → Pantalla TV: SECCIONES ordenadas de platos y una
-   de 4 PLANTILLAS (grid · destacado · menú con precios · fotográfica).
-   Las pantallas rotan cada `segundosPorPantalla`; al final puede ir la
-   pantalla de pedidos listos. Los precios salen en $ y en Bs con la tasa
-   vigente (si «Mostrar precios» está activo) y el plato apagado lleva el
-   sello AGOTADO (en Fotográfica y Destacado se omite). Los datos llegan
-   de la API pública GET /tv (sin token). */
+   Cada televisor abre su perfil: /tv?tv=tv1 o /tv?tv=tv2 (sin parámetro,
+   tv1). Se arma desde Admin → Pantalla TV: SECCIONES compartidas de platos
+   y, por perfil, una de 4 PLANTILLAS (grid · destacado · menú con precios ·
+   fotográfica), título, precios y rotación. Las pantallas rotan cada
+   `segundosPorPantalla` (mínimo 3 s); al final puede ir la pantalla de
+   pedidos listos. Los precios salen en $ y en Bs con la tasa vigente (si
+   «Mostrar precios» está activo) y el plato apagado o agotado por stock
+   lleva el sello AGOTADO (en Fotográfica y Destacado se omite). Los datos
+   llegan de la API pública GET /tv?perfil=tv1|tv2 (sin token). */
 
 interface Plato {
   id: string
@@ -22,6 +24,8 @@ interface Plato {
   precioUsd: number
   fotoUrl: string
   disponible: boolean
+  /** Agotado por stock: se trata como no disponible aunque siga encendido. */
+  agotadoPorStock?: boolean
 }
 interface CarteleraSeccion {
   id: string
@@ -54,6 +58,9 @@ type Slide =
 const TEXTO_PRECIOS = 'Precios en $ y Bs · el equivalente va con la tasa del día'
 
 export function Tv() {
+  // Qué televisor es este: /tv?tv=tv2 pide el perfil tv2; cualquier otro
+  // valor (o ninguno) es tv1, como la TV de siempre.
+  const perfil = new URLSearchParams(window.location.search).get('tv') === 'tv2' ? 'tv2' : 'tv1'
   const [tv, setTv] = useState<VistaTv | null>(null)
   const [sinConexion, setSinConexion] = useState(false)
   const [idx, setIdx] = useState(0)
@@ -61,7 +68,7 @@ export function Tv() {
   useEffect(() => {
     const cargar = () =>
       api
-        .publico<VistaTv>('/tv')
+        .publico<VistaTv>(`/tv?perfil=${perfil}`)
         .then((d) => {
           setTv(d)
           setSinConexion(false)
@@ -71,7 +78,7 @@ export function Tv() {
     // ponytail: polling cada 8 s de GET /tv (cartelera + pedidos listos). El upgrade es SSE/websocket desde la API.
     const t = setInterval(cargar, 8000)
     return () => clearInterval(t)
-  }, [])
+  }, [perfil])
 
   const cart = {
     plantilla: tv?.plantilla ?? 'grid',
@@ -81,6 +88,8 @@ export function Tv() {
     secciones: tv?.secciones ?? [],
   }
 
+  const disponible = (p: Plato) => p.disponible && !p.agotadoPorStock
+
   /* --- Armar las pantallas según la plantilla --- */
   const slides: Slide[] = []
   for (const sec of cart.secciones) {
@@ -89,11 +98,11 @@ export function Tv() {
       for (let i = 0; i < todos.length; i += 6)
         slides.push({ tipo: 'grid', seccion: sec, platos: todos.slice(i, i + 6) })
     } else if (cart.plantilla === 'foto') {
-      const disp = todos.filter((p) => p.disponible)
+      const disp = todos.filter(disponible)
       for (let i = 0; i < disp.length; i += 3)
         slides.push({ tipo: 'foto', seccion: sec, platos: disp.slice(i, i + 3) })
     } else if (cart.plantilla === 'destacado') {
-      for (const plato of todos.filter((p) => p.disponible))
+      for (const plato of todos.filter(disponible))
         slides.push({ tipo: 'destacado', seccion: sec, plato })
     } else {
       // menú: una pantalla por sección, en tandas de 10 filas
@@ -104,7 +113,7 @@ export function Tv() {
   if (tv?.pedidos) slides.push({ tipo: 'pedidos' })
   if (slides.length === 0) slides.push({ tipo: 'vacia' })
 
-  const segundos = Math.max(1, cart.segundosPorPantalla)
+  const segundos = Math.max(3, cart.segundosPorPantalla)
   useEffect(() => {
     const t = setInterval(() => setIdx((v) => (v + 1) % slides.length), segundos * 1000)
     return () => clearInterval(t)
@@ -167,7 +176,7 @@ export function Tv() {
         {actual.tipo === 'grid' && (
           <div className="tv-grid">
             {actual.platos.map((p) => (
-              <article className={`tv-dish ${p.disponible ? '' : 'agotado'}`} key={p.id}>
+              <article className={`tv-dish ${disponible(p) ? '' : 'agotado'}`} key={p.id}>
                 {p.fotoUrl ? (
                   <img src={fotoSrc(p.fotoUrl)} alt={p.nombre} />
                 ) : (
@@ -180,7 +189,7 @@ export function Tv() {
                     <span>≈ {fmtEquivalente(p.precio ?? p.precioUsd, p.moneda ?? 'usd', tasa)}</span>
                   </span>
                 )}
-                {!p.disponible && <span className="st-agotado">Agotado</span>}
+                {!disponible(p) && <span className="st-agotado">Agotado</span>}
               </article>
             ))}
           </div>
@@ -225,10 +234,10 @@ export function Tv() {
         {actual.tipo === 'menu' && (
           <div className="tv-menu">
             {actual.platos.map((p) => (
-              <div className={`tv-menu-row ${p.disponible ? '' : 'agotado'}`} key={p.id}>
+              <div className={`tv-menu-row ${disponible(p) ? '' : 'agotado'}`} key={p.id}>
                 <span className="nm">{p.nombre}</span>
                 <span className="dots" />
-                {p.disponible ? (
+                {disponible(p) ? (
                   cart.mostrarPrecios && (
                     <span className="pr">
                       <b>{fmtPrecio(p.precio ?? p.precioUsd, p.moneda ?? 'usd')}</b>

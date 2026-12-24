@@ -1,22 +1,27 @@
 import { useEffect, useRef, useState } from 'react'
 import { useDb } from '../../data/store'
 import { guardarCartelera } from '../../data/actions'
-import type { Cartelera, CarteleraPlantilla, CarteleraSeccion } from '../../data/types'
+import type { Cartelera, CarteleraPerfil, CarteleraPerfilId, CarteleraPlantilla, CarteleraSeccion } from '../../data/types'
+import { carteleraConPerfiles, perfilesDe, SEGUNDOS_MINIMOS } from '../../data/cartelera'
 import { useAccion, useToast } from '../../components/Toast'
 import { SubTabs } from '../../components/SubTabs'
 import { fotoSrc } from '../../lib/api'
 
 /* ADMIN · Pantalla TV (§6.9): EDITOR DE LA CARTELERA DIGITAL, en tres
    sub-pestañas — Contenido · Diseño · Vista previa — bajo una barra fija
-   con el encendido y la conexión. —
-   al nivel del módulo «Publicidad» de Guaros Wok, con las ventajas de
-   Krunch: precios vivos en $ y Bs con la tasa del día, pantalla de
-   pedidos listos y sello AGOTADO. El contenido se arma por SECCIONES
-   ordenables; el diseño es una de 4 plantillas. Cada cambio guarda la
-   cartelera completa en la API (PUT /cartelera); la vista previa (iframe
-   a /tv) la lee de la API pública y se refresca sola.
+   con el encendido, el selector de televisor y su dirección.
+   Hay DOS perfiles (TV 1 y TV 2): las SECCIONES (contenido) son
+   COMPARTIDAS entre ambos y cada televisor tiene su diseño (plantilla,
+   título, precios, pedidos listos y segundos por pantalla, mínimo 3).
+   Cada TV abre su dirección: /tv?tv=tv1 o /tv?tv=tv2. Cada cambio guarda
+   la cartelera completa en la API (PUT /cartelera, raíz = tv1); la vista
+   previa (iframe a la dirección del perfil elegido) la lee de la API
+   pública y se refresca sola.
    Regla de sincronía: un plato está en la cartelera ⇔ plato.enTv = true;
    la API mueve el interruptor «En TV» de Platos al guardar la cartelera. */
+
+/* Rotación por pantalla: desde el mínimo de 3 s (antes 5/9/12/15). */
+const SEGUNDOS = [3, 5, 9, 12, 15]
 
 const PLANTILLAS: { id: CarteleraPlantilla; nombre: string; desc: string }[] = [
   { id: 'grid', nombre: 'Grid', desc: '6 fotos grandes por pantalla.' },
@@ -25,14 +30,12 @@ const PLANTILLAS: { id: CarteleraPlantilla; nombre: string; desc: string }[] = [
   { id: 'foto', nombre: 'Fotográfica', desc: '3 fotos a pantalla completa.' },
 ]
 
-const SEGUNDOS = [5, 9, 12, 15]
-
 /* La cartelera se diseña para una TV: se muestra el iframe a 1280×720 reales
    y se escala (transform) para que quepa entero en el panel, sin scroll. */
 const TV_W = 1280
 const TV_H = 720
 
-function VistaPrevia() {
+function VistaPrevia({ perfilId, nombre }: { perfilId: CarteleraPerfilId; nombre: string }) {
   const cajaRef = useRef<HTMLDivElement>(null)
   const [escala, setEscala] = useState(0.5)
   useEffect(() => {
@@ -50,13 +53,16 @@ function VistaPrevia() {
       <div className="tv-stage" ref={cajaRef}>
         <div className="tv-preview" style={{ width: TV_W * escala, height: TV_H * escala }}>
           <iframe
-            src="/tv"
-            title="Vista previa de la TV"
+            key={perfilId}
+            src={`/tv?tv=${perfilId}`}
+            title={`Vista previa de ${nombre}`}
             style={{ width: TV_W, height: TV_H, transform: `scale(${escala})`, transformOrigin: '0 0' }}
           />
         </div>
       </div>
-      <p className="cfg-note">Así se ve la cartelera en el televisor; refleja los cambios en pocos segundos.</p>
+      <p className="cfg-note">
+        Así se ve <b>{nombre}</b> en su televisor (<b>/tv?tv={perfilId}</b>); refleja los cambios en pocos segundos.
+      </p>
     </div>
   )
 }
@@ -71,8 +77,14 @@ export function PantallaTv() {
   // Por índice: la API reasigna los ids de las secciones en cada guardado.
   const [destinoIdx, setDestinoIdx] = useState(0)
   const [vista, setVista] = useState<'contenido' | 'diseno' | 'preview'>('contenido')
+  // Qué televisor se está diseñando / previsualizando (el contenido es común).
+  const [perfilId, setPerfilId] = useState<CarteleraPerfilId>('tv1')
+  const [errorSegundos, setErrorSegundos] = useState('')
 
   const cart = db.config.cartelera
+  const perfiles = perfilesDe(cart)
+  const perfil = perfiles.find((p) => p.id === perfilId) ?? perfiles[0]
+  const urlTv = `${window.location.origin}/tv?tv=${perfil.id}`
   const secciones = cart.secciones
   const destinoI = destinoIdx < secciones.length ? destinoIdx : 0
   const destino = secciones[destinoI]
@@ -160,14 +172,30 @@ export function PantallaTv() {
     void guardar(conSecciones((secs) => secs.push({ id: `nueva-${secs.length}`, titulo: 'Nueva sección', platoIds: [] })))
   }
 
-  const setCart = (parche: Partial<Cartelera>) => void guardar({ ...cart, ...parche })
+  /** Diseño del perfil elegido; el otro televisor y las secciones no se tocan. */
+  const setPerfil = (parche: Partial<CarteleraPerfil>) =>
+    void guardar(
+      carteleraConPerfiles(
+        cart,
+        perfiles.map((p) => (p.id === perfil.id ? { ...p, ...parche } : p)),
+      ),
+    )
+
+  const copiarUrl = async () => {
+    try {
+      await navigator.clipboard.writeText(urlTv)
+      toast(`Dirección de ${perfil.nombre} copiada: ${urlTv}`)
+    } catch {
+      toast(`Copia la dirección de ${perfil.nombre} a mano: ${urlTv}`)
+    }
+  }
 
   return (
     <>
-      {/* ---------- Encendido y conexión (siempre visible) ---------- */}
+      {/* ---------- Encendido, televisor y su dirección (siempre visible) ---------- */}
       <div className="cardbox tv-bar">
         <label className="cfg-check tv-onoff">
-          <span>TV encendida (vista /tv)</span>
+          <span>TV encendida</span>
           <span className="sw">
             <input
               type="checkbox"
@@ -181,18 +209,48 @@ export function PantallaTv() {
             <i />
           </span>
         </label>
-        <span className="sp" />
-        <a className="uperm-btn" href="/tv" target="_blank" rel="noreferrer" style={{ textDecoration: 'none' }}>
-          Ver TV ↗
+        <div className="tv-selector" role="group" aria-label="Televisor que se está configurando">
+          {perfiles.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              className={perfil.id === p.id ? 'on' : ''}
+              aria-pressed={perfil.id === p.id}
+              title={`Configurar ${p.nombre} (/tv?tv=${p.id})`}
+              onClick={() => {
+                setPerfilId(p.id)
+                setErrorSegundos('')
+              }}
+            >
+              {p.nombre}
+            </button>
+          ))}
+        </div>
+        <label className="tv-url">
+          <span>Dirección de {perfil.nombre}</span>
+          <input readOnly value={urlTv} aria-label={`Dirección de ${perfil.nombre}`} onFocus={(e) => e.target.select()} />
+        </label>
+        <button type="button" className="uperm-btn" onClick={() => void copiarUrl()}>
+          Copiar dirección
+        </button>
+        <a
+          className="uperm-btn"
+          href={`/tv?tv=${perfil.id}`}
+          target="_blank"
+          rel="noreferrer"
+          style={{ textDecoration: 'none' }}
+        >
+          Ver {perfil.nombre} ↗
         </a>
         <button type="button" className="uperm-btn" aria-expanded={ayuda} onClick={() => setAyuda((a) => !a)}>
           ¿Cómo conectar?
         </button>
         {ayuda && (
           <p className="cfg-note tv-ayuda">
-            Abre la dirección <b>/tv</b> en el navegador del televisor (la misma dirección de este sistema, con{' '}
-            <b>/tv</b> al final). La pantalla se actualiza sola cada vez que cambias algo aquí — contenido, precios o
-            diseño — sin recargarla.
+            En el navegador de cada televisor abre su dirección: <b>/tv?tv=tv1</b> en el primero y{' '}
+            <b>/tv?tv=tv2</b> en el segundo (la misma dirección de este sistema). Las <b>secciones de platos son
+            compartidas</b> entre las dos TV; la plantilla, el título, los precios y la rotación se ajustan por
+            televisor en «Diseño». Cada pantalla se actualiza sola al cambiar algo aquí, sin recargarla.
           </p>
         )}
       </div>
@@ -213,6 +271,10 @@ export function PantallaTv() {
           {/* ---------- Agregar al contenido ---------- */}
           <div className="cardbox fill">
             <h3>Agregar al contenido</h3>
+            <p className="cfg-note tv-compartido">
+              Las secciones son <b>compartidas entre {perfiles[0].nombre} y {perfiles[1].nombre}</b>: lo que armes
+              aquí sale en las dos TV. Lo que cambia por televisor es el diseño (pestaña «Diseño»).
+            </p>
             <div className="pick-tools">
               <input
                 type="search"
@@ -248,7 +310,10 @@ export function PantallaTv() {
                     )}
                     <div className="inf">
                       <b>{p.nombre}</b>
-                      <span>{catNombre(p.categoriaId)}{p.disponible ? '' : ' · no disponible'}</span>
+                      <span>
+                        {catNombre(p.categoriaId)}
+                        {!p.disponible ? ' · no disponible' : p.agotadoPorStock ? ' · agotado por stock' : ''}
+                      </span>
                     </div>
                     <button
                       type="button"
@@ -313,7 +378,11 @@ export function PantallaTv() {
                       <div className="sec-dish" key={pid}>
                         <span className="nm">
                           {plato.nombre}
-                          {!plato.disponible && <span style={{ color: 'var(--mut)' }}> · no disponible</span>}
+                          {!plato.disponible ? (
+                            <span style={{ color: 'var(--mut)' }}> · no disponible</span>
+                          ) : plato.agotadoPorStock ? (
+                            <span style={{ color: 'var(--mut)' }}> · agotado por stock</span>
+                          ) : null}
                         </span>
                         <button type="button" className="uperm-btn" disabled={pi === 0 || ocupado} onClick={() => moverPlato(si, pi, -1)} title="Subir">
                           ↑
@@ -352,16 +421,20 @@ export function PantallaTv() {
       {vista === 'diseno' && (
         <div className="split panel">
           <div className="cardbox fill">
-            <h3>Plantilla</h3>
+            <h3>Plantilla · {perfil.nombre}</h3>
+            <p className="cfg-note tv-compartido">
+              Este diseño es solo de <b>{perfil.nombre}</b> ({urlTv.replace(window.location.origin, '')}); el otro
+              televisor conserva el suyo. Las secciones de platos son compartidas.
+            </p>
             <div className="box-scroll tpl-grid">
               {PLANTILLAS.map((t) => (
                 <button
                   key={t.id}
                   type="button"
-                  className={`tpl-opt ${cart.plantilla === t.id ? 'on' : ''}`}
-                  aria-pressed={cart.plantilla === t.id}
+                  className={`tpl-opt ${perfil.plantilla === t.id ? 'on' : ''}`}
+                  aria-pressed={perfil.plantilla === t.id}
                   disabled={ocupado}
-                  onClick={() => setCart({ plantilla: t.id })}
+                  onClick={() => setPerfil({ plantilla: t.id })}
                 >
                   <b>{t.nombre}</b>
                   <span>{t.desc}</span>
@@ -370,41 +443,62 @@ export function PantallaTv() {
             </div>
           </div>
           <div className="cardbox fill">
-            <h3>Ajustes de la cartelera</h3>
+            <h3>Ajustes · {perfil.nombre}</h3>
             <div className="box-scroll">
               <div className="cfg-grid" style={{ gridTemplateColumns: '1fr', marginTop: 0 }}>
                 <label>
                   Título de la cartelera
                   <input
-                    defaultValue={cart.titulo}
-                    key={cart.titulo}
+                    defaultValue={perfil.titulo}
+                    key={`${perfil.id}-${perfil.titulo}`}
                     maxLength={80}
-                    onBlur={(e) => e.target.value !== cart.titulo && setCart({ titulo: e.target.value })}
+                    onBlur={(e) => e.target.value !== perfil.titulo && setPerfil({ titulo: e.target.value })}
                     placeholder="NUESTRO MENÚ"
                   />
                 </label>
                 <label>
-                  Segundos por pantalla
+                  Segundos por pantalla (mínimo {SEGUNDOS_MINIMOS})
                   <select
-                    value={cart.segundosPorPantalla}
+                    value={perfil.segundosPorPantalla}
                     disabled={ocupado}
-                    onChange={(e) => setCart({ segundosPorPantalla: Number(e.target.value) })}
+                    aria-invalid={perfil.segundosPorPantalla < SEGUNDOS_MINIMOS || !!errorSegundos}
+                    aria-describedby={errorSegundos ? 'error-segundos-tv' : undefined}
+                    onChange={(e) => {
+                      const v = Number(e.target.value)
+                      if (!Number.isInteger(v) || v < SEGUNDOS_MINIMOS) {
+                        const msg = `Mínimo ${SEGUNDOS_MINIMOS} segundos por pantalla: no se guardó el cambio.`
+                        setErrorSegundos(msg)
+                        toast(msg)
+                        return
+                      }
+                      setErrorSegundos('')
+                      if (v !== perfil.segundosPorPantalla) setPerfil({ segundosPorPantalla: v })
+                    }}
                   >
-                    {SEGUNDOS.map((s) => (
-                      <option key={s} value={s}>
-                        {s} s
-                      </option>
-                    ))}
+                    {/* Un valor guardado fuera de la lista se conserva como opción. */}
+                    {[...new Set([...SEGUNDOS, perfil.segundosPorPantalla])]
+                      .sort((a, b) => a - b)
+                      .map((seg) => (
+                        <option key={seg} value={seg} disabled={seg < SEGUNDOS_MINIMOS}>
+                          {seg} s{seg < SEGUNDOS_MINIMOS ? ' (bajo el mínimo)' : ''}
+                        </option>
+                      ))}
                   </select>
+                  {(errorSegundos || perfil.segundosPorPantalla < SEGUNDOS_MINIMOS) && (
+                    <span className="campo-error" id="error-segundos-tv" role="alert">
+                      {errorSegundos ||
+                        `Mínimo ${SEGUNDOS_MINIMOS} segundos por pantalla: elige ${SEGUNDOS_MINIMOS} s o más para guardar.`}
+                    </span>
+                  )}
                 </label>
                 <label className="cfg-check">
                   <span>Mostrar precios</span>
                   <span className="sw">
                     <input
                       type="checkbox"
-                      checked={cart.mostrarPrecios}
+                      checked={perfil.mostrarPrecios}
                       disabled={ocupado}
-                      onChange={(e) => setCart({ mostrarPrecios: e.target.checked })}
+                      onChange={(e) => setPerfil({ mostrarPrecios: e.target.checked })}
                     />
                     <i />
                   </span>
@@ -414,25 +508,25 @@ export function PantallaTv() {
                   <span className="sw">
                     <input
                       type="checkbox"
-                      checked={cart.incluirPedidosListos}
+                      checked={perfil.incluirPedidosListos}
                       disabled={ocupado}
-                      onChange={(e) => setCart({ incluirPedidosListos: e.target.checked })}
+                      onChange={(e) => setPerfil({ incluirPedidosListos: e.target.checked })}
                     />
                     <i />
                   </span>
                 </label>
               </div>
               <p className="cfg-note">
-                Los precios salen en $ y en Bs con la tasa BCV vigente, y un plato apagado se muestra con el sello
-                «Agotado» (en Fotográfica y Destacado se omite). La rotación cambia de pantalla cada{' '}
-                {cart.segundosPorPantalla} s.
+                En {perfil.nombre} los precios salen en $ y en Bs con la tasa BCV vigente, y un plato apagado o
+                agotado por stock se muestra con el sello «Agotado» (en Fotográfica y Destacado se omite). La
+                rotación cambia de pantalla cada {perfil.segundosPorPantalla} s.
               </p>
             </div>
           </div>
         </div>
       )}
 
-      {vista === 'preview' && <VistaPrevia />}
+      {vista === 'preview' && <VistaPrevia perfilId={perfil.id} nombre={perfil.nombre} />}
     </>
   )
 }

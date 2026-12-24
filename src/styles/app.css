@@ -319,3 +319,107 @@ body { margin: 0; background: #fff6e9; }
   padding: 10px 22px; font-weight: 800; font-size: 1rem;
   box-shadow: 0 14px 34px rgba(0, 0, 0, .4); white-space: nowrap;
 }
+
+/* ---------- Perfiles TV 1 / TV 2 (Admin → Pantalla TV) ---------- */
+.krunch .tv-selector {
+  display: inline-flex; gap: 4px; padding: 4px; border: 1.5px solid var(--line);
+  border-radius: 999px; background: #fffaf2;
+}
+.krunch .tv-selector button {
+  border: 0; background: transparent; color: var(--mut); font: inherit; font-weight: 800;
+  font-size: .88rem; padding: 7px 18px; border-radius: 999px; cursor: pointer; min-height: 38px;
+}
+.krunch .tv-selector button.on {
+  background: linear-gradient(120deg, var(--org2), var(--org)); color: #fff;
+  box-shadow: 0 8px 16px -8px rgba(242, 84, 27, .8);
+}
+.krunch .tv-url { display: flex; align-items: center; gap: 8px; flex: 1 1 300px; min-width: 0; font-weight: 800; font-size: .85rem; }
+.krunch .tv-url span { white-space: nowrap; }
+.krunch .tv-url input {
+  flex: 1; min-width: 0; background: #fffaf2; border: 1.5px solid var(--line); border-radius: 999px;
+  padding: 8px 14px; font: inherit; font-size: .88rem; font-weight: 700; color: var(--ink);
+}
+.krunch .tv-compartido { margin: 0 0 10px; }
+.krunch .campo-error { color: #c22f1d; font-weight: 800; font-size: .85rem; }
+
+/* ---------- Stock de platos (Admin → Platos y Mesero) ---------- */
+.krunch .stock-badge {
+  display: inline-block; margin-left: 8px; padding: 2px 10px; border-radius: 999px;
+  background: #dcf5e8; color: #05603f; font-size: .74rem; font-weight: 800;
+  font-variant-numeric: tabular-nums; vertical-align: 1px; white-space: nowrap;
+}
+.krunch .stock-badge.bajo { background: #fff0c2; color: #7a4d00; }
+.krunch .stock-badge.agotado { background: #fde3df; color: #a61e12; text-transform: uppercase; letter-spacing: .05em; }
+.krunch .mrow-plato { flex-wrap: wrap; row-gap: 8px; }
+.krunch .mrow-plato .inf { flex: 1 1 200px; min-width: 170px; }
+.krunch .mrow-plato > label { flex: none; }
+.krunch .mrow-plato > label input[type="text"] { width: 84px; }
+.krunch .stock-ficha {
+  display: grid; gap: 10px; border: 1.5px solid var(--line); border-radius: 16px;
+  background: #fffaf2; padding: 12px 14px;
+}
+.krunch .stock-ficha .cfg-check { font-weight: 800; font-size: .92rem; }
+.krunch .stock-cantidad { display: grid; gap: 6px; font-weight: 700; font-size: .88rem; }
+.krunch .stock-cantidad input {
+  background: #fff; border: 1.5px solid var(--line); border-radius: 12px; color: var(--ink);
+  padding: 10px 11px; font: inherit; font-size: .95rem; font-weight: 700; min-width: 0;
+}
+.krunch .stock-ficha .uperm-btn { justify-self: start; }
+.krunch .stock-veil { z-index: 70; }
+.krunch .stock-actual { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 12px; color: var(--mut); font-weight: 600; font-size: .88rem; }
+.krunch .stock-actual .stock-badge { margin-left: 0; font-size: .85rem; padding: 4px 14px; }
+.krunch .stock-form { display: grid; gap: 12px; }
+.krunch .stock-form label { display: grid; gap: 6px; font-weight: 700; font-size: .88rem; }
+.krunch .stock-form input {
+  background: #fffaf2; border: 1.5px solid var(--line); border-radius: 12px; color: var(--ink);
+  padding: 11px; font: inherit; font-size: .95rem; min-width: 0; width: 100%; box-sizing: border-box;
+}
+.krunch .stock-signo { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.krunch .stock-signo button {
+  border: 1.5px solid var(--line); background: #fffaf2; color: var(--mut); font: inherit;
+  font-weight: 800; font-size: .95rem; padding: 11px; border-radius: 14px; cursor: pointer; min-height: 48px;
+}
+.krunch .stock-signo button.on { border-color: var(--org); background: var(--org-soft); color: #c05e10; }
+.krunch .stock-aplicar {
+  border: 0; border-radius: 999px; background: linear-gradient(120deg, var(--org2), var(--org));
+  color: #fff; font: inherit; font-weight: 800; font-size: .98rem; padding: 13px 20px;
+  cursor: pointer; min-height: 50px;
+}
+.krunch .stock-aplicar:disabled { opacity: .55; cursor: wait; }
+.krunch .stock-hist-titulo { margin: 18px 0 8px; font-size: .95rem; }
+.krunch .stock-hist { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.krunch .stock-hist li {
+  display: flex; align-items: center; gap: 12px; padding: 8px 4px;
+  border-bottom: 1px dashed #f0ddc2; min-width: 0;
+}
+.krunch .stock-hist li:last-child { border-bottom: 0; }
+.krunch .stock-delta {
+  flex: none; min-width: 52px; text-align: center; padding: 4px 8px; border-radius: 999px;
+  font-weight: 800; font-variant-numeric: tabular-nums; font-size: .9rem;
+}
+.krunch .stock-delta.entra { background: #dcf5e8; color: #05603f; }
+.krunch .stock-delta.sale { background: #fde3df; color: #a61e12; }
+.krunch .stock-hist-inf { display: grid; min-width: 0; }
+.krunch .stock-hist-inf b { font-size: .92rem; overflow-wrap: anywhere; }
+.krunch .stock-hist-inf small { color: var(--mut); font-weight: 600; font-size: .8rem; }
+
+/* Mesero: sello de stock sobre la foto; agotado visible pero no agregable. */
+.krunch .dish .dish-stock {
+  position: absolute; left: 8px; top: 8px; z-index: 2; padding: 4px 12px; border-radius: 999px;
+  font-size: .78rem; font-weight: 800; letter-spacing: .04em; box-shadow: 0 8px 16px -8px rgba(60, 28, 4, .55);
+}
+.krunch .dish .dish-stock.agotado { background: #c22f1d; color: #fff; text-transform: uppercase; }
+.krunch .dish .dish-stock.quedan { background: #ffc531; color: #5c3a00; }
+.krunch .dish.agotado-stock { cursor: not-allowed; color: var(--ink); }
+.krunch .dish.agotado-stock:hover { transform: none; border-color: #f7e8d2; }
+.krunch .dish.agotado-stock .ph img, .krunch .dish.agotado-stock .ph .sin-foto { filter: grayscale(.65); opacity: .72; }
+.krunch .dish.agotado-stock .nm { color: var(--mut); }
+.krunch .dish.agotado-stock .pr b { color: var(--mut); }
+
+@media (max-width: 860px) {
+  .krunch .tv-selector { flex: 1 1 100%; }
+  .krunch .tv-selector button { flex: 1; min-height: 44px; }
+  .krunch .tv-url { flex: 1 1 100%; }
+  .krunch .tv-url span { display: none; }
+  .krunch .stock-badge { margin-left: 6px; }
+}

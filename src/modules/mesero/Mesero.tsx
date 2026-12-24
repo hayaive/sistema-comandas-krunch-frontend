@@ -160,8 +160,12 @@ export function Mesero({
     return plato ? fotoSrc(plato.fotoUrl) : undefined
   }
 
-  const visibles = disponibles.filter(
+  // El agotado por stock se VE (deshabilitado, con su sello) para que el
+  // mesero no lo busque ni lo prometa; el apagado a mano sigue oculto,
+  // salvo que además esté agotado por stock.
+  const visibles = db.platos.filter(
     (p) =>
+      (p.disponible || p.agotadoPorStock) &&
       (catActiva === 'todo' || p.categoriaId === catActiva) &&
       p.nombre.toLowerCase().includes(busca.trim().toLowerCase()),
   )
@@ -192,7 +196,20 @@ export function Mesero({
   const enCocina = db.vivos?.cocina ?? '—'
   const porCobrar = db.vivos?.cobrar ?? '—'
 
+  /** Unidades de ese plato ya en líneas nuevas de la comanda (las de un
+      pedido en edición ya descontaron su stock al venderse). */
+  const enComandaNueva = (platoId: string) =>
+    lineas.filter((l) => l.platoId === platoId && !l.itemId).reduce((sum, l) => sum + l.cantidad, 0)
+
   const agregar = (plato: Plato, ev: React.MouseEvent) => {
+    if (plato.agotadoPorStock) {
+      toast(`«${plato.nombre}» está agotado`)
+      return
+    }
+    if (plato.stockCantidad != null && enComandaNueva(plato.id) >= plato.stockCantidad) {
+      toast(`Solo quedan ${plato.stockCantidad} de «${plato.nombre}»`)
+      return
+    }
     const card = (ev.currentTarget as HTMLElement).closest('.dish')
     vuelaAlCarrito(card?.querySelector('img') ?? null)
     setLineas((ls) => {
@@ -210,15 +227,36 @@ export function Mesero({
     )
   }
 
-  const cambiarCantidad = (key: string, delta: number) =>
+  const cambiarCantidad = (key: string, delta: number) => {
+    if (delta > 0) {
+      const linea = lineas.find((l) => l.key === key)
+      const plato = linea && !linea.itemId ? db.platos.find((p) => p.id === linea.platoId) : undefined
+      if (plato?.stockCantidad != null && enComandaNueva(plato.id) >= plato.stockCantidad) {
+        toast(`Solo quedan ${plato.stockCantidad} de «${plato.nombre}»`)
+        return
+      }
+    }
     setLineas((ls) =>
       ls
         .map((l) => (l.key === key ? { ...l, cantidad: l.cantidad + delta } : l))
         .filter((l) => l.cantidad > 0),
     )
+  }
 
   const enviar = async () => {
     if (!lineas.length) return
+    for (const l of lineas) {
+      if (l.itemId || !l.platoId) continue
+      const plato = db.platos.find((p) => p.id === l.platoId)
+      if (plato?.agotadoPorStock) {
+        toast(`«${plato.nombre}» se agotó: quítalo de la comanda`)
+        return
+      }
+      if (plato?.stockCantidad != null && enComandaNueva(plato.id) > plato.stockCantidad) {
+        toast(`Solo quedan ${plato.stockCantidad} de «${plato.nombre}»: ajusta la cantidad`)
+        return
+      }
+    }
     if (editando) {
       const nuevo = await run(() => editarPedido(editando.id, lineas, referencia, notaGeneral))
       if (nuevo) onTerminar?.(nuevo)
@@ -407,31 +445,48 @@ export function Mesero({
             </div>
           </div>
           <div className="grid">
-            {visibles.map((p, i) => (
-              <button
-                key={p.id}
-                className="dish"
-                style={{ animationDelay: `${Math.min(i, 8) * 40}ms` }}
-                onClick={(e) => agregar(p, e)}
-              >
-                <span className="ph">
-                  {p.fotoUrl ? (
-                    <img src={fotoSrc(p.fotoUrl)} alt={p.nombre} />
-                  ) : (
-                    <span className="sin-foto" aria-hidden="true">{p.nombre.charAt(0)}</span>
-                  )}
-                  <span className="add">
-                    <IconPlus />
+            {visibles.map((p, i) => {
+              const agotado = p.agotadoPorStock
+              const quedan =
+                !agotado && p.stockCantidad != null && p.stockCantidad <= 5 ? p.stockCantidad : null
+              return (
+                <button
+                  key={p.id}
+                  className={`dish ${agotado ? 'agotado-stock' : ''}`}
+                  style={{ animationDelay: `${Math.min(i, 8) * 40}ms` }}
+                  disabled={agotado}
+                  aria-label={agotado ? `${p.nombre}, agotado` : undefined}
+                  title={agotado ? `${p.nombre} está agotado` : undefined}
+                  onClick={(e) => agregar(p, e)}
+                >
+                  <span className="ph">
+                    {p.fotoUrl ? (
+                      <img src={fotoSrc(p.fotoUrl)} alt={p.nombre} />
+                    ) : (
+                      <span className="sin-foto" aria-hidden="true">{p.nombre.charAt(0)}</span>
+                    )}
+                    {agotado ? (
+                      <span className="dish-stock agotado">Agotado</span>
+                    ) : quedan != null ? (
+                      <span className="dish-stock quedan">
+                        {quedan === 1 ? 'Queda 1' : `Quedan ${quedan}`}
+                      </span>
+                    ) : null}
+                    {!agotado && (
+                      <span className="add">
+                        <IconPlus />
+                      </span>
+                    )}
                   </span>
-                </span>
-                <span className="nm">{p.nombre}</span>
-                <span className="cat-l">{categorias.find((c) => c.id === p.categoriaId)?.nombre}</span>
-                <span className="pr">
-                  <b>{fmtPrecio(p.precio ?? p.precioUsd, p.moneda ?? 'usd')}</b>
-                  <span>≈ {fmtEquivalente(p.precio ?? p.precioUsd, p.moneda ?? 'usd', tasa)}</span>
-                </span>
-              </button>
-            ))}
+                  <span className="nm">{p.nombre}</span>
+                  <span className="cat-l">{categorias.find((c) => c.id === p.categoriaId)?.nombre}</span>
+                  <span className="pr">
+                    <b>{fmtPrecio(p.precio ?? p.precioUsd, p.moneda ?? 'usd')}</b>
+                    <span>≈ {fmtEquivalente(p.precio ?? p.precioUsd, p.moneda ?? 'usd', tasa)}</span>
+                  </span>
+                </button>
+              )
+            })}
             {visibles.length === 0 && (
               <div className="noresults">Ningún plato coincide con la búsqueda.</div>
             )}
