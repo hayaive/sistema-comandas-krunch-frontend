@@ -1,5 +1,9 @@
 # Changelog
 
+## [2.26.2] - 2026-12-24
+### Corregido
+- **«Instalar app» ya no sale con la app instalada, ahora sí en escritorio** (Elis 2026-12-24: en v2.26.1 seguía saliendo aunque Chrome decía «Abrir en aplicación»). Causa: en Chrome/Edge de escritorio (140+) `getInstalledRelatedApps()` solo reporta la PWA instalada si la entrada `related_applications` trae el `id` absoluto de la app; sin `id` resolvía vacío. El manifiesto declara ahora `id` absoluto (`https://krunch.hayai.com.ve/`, el mismo de la instalación existente) y la entrada `webapp` con ese `id`. Además la detección es por estados: el botón no se muestra mientras se verifica, la ausencia se confirma en un rechequeo a los 1.5 s, y se vuelve a consultar al recuperar el foco, en `pageshow` y cuando la app instalada guarda su marca en el equipo (evento `storage`). Sin pedir borrar datos.
+
 ## [2.26.1] - 2026-12-24
 ### Corregido
 - **«Instalar app» ya no sale si Krunch ya está instalada en el equipo** (Elis 2026-12-24: el botón seguía apareciendo en el navegador aunque la app ya estaba instalada). Causa: `getInstalledRelatedApps()` devolvía vacío porque el manifiesto no se declaraba a sí mismo en `related_applications`; ahora sí (`platform: webapp`, URL del propio manifiesto, `prefer_related_applications: false`) y Chrome reporta la instalación también desde la pestaña. Además la instalación se recuerda en el equipo (`localStorage`) al abrir la app instalada o al instalarla, y si el navegador vuelve a ofrecer instalar (`beforeinstallprompt`, señal de que ya no está) la marca se borra y el botón reaparece.
