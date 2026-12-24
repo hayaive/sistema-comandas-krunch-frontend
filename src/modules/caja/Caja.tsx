@@ -59,6 +59,7 @@ export function Caja({ usuario }: { usuario: Usuario }) {
 
 
   // Editar = la misma pantalla del Mesero, precargada con la comanda.
+  // Solo En cocina (Elis 2026-12-24): ya en Por cobrar no se edita, solo Anular/Cobrar.
   if (aEditar) {
     return (
       <Mesero
@@ -162,9 +163,6 @@ export function Caja({ usuario }: { usuario: Usuario }) {
                     </span>
                   </div>
                   <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-                    <button className="uperm-btn" onClick={() => setAEditar(p)}>
-                      Editar
-                    </button>
                     <button className="uperm-btn danger" onClick={() => setAAnular(p)}>
                       Anular
                     </button>

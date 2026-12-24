@@ -1,5 +1,9 @@
 # Changelog
 
+## [2.22.1] - 2026-12-24
+### Corregido
+- **Editar solo En cocina**: en Por cobrar ya no aparece el botón «Editar» (quedan Anular y Cobrar); una comanda lista para cobrar no se modifica. Editar sigue disponible en En cocina. Al editar, el tope de stock en pantalla usa la diferencia neta (subir una línea existente también se chequea; quitar y agregar compensa). Requiere el backend que rechaza editar pedidos en «cobrar» (409) para que la regla no dependa solo de la pantalla.
+
 ## [2.22.0] - 2026-12-24
 ### Añadido
 - **Dos televisores, dos diseños (TV 1 y TV 2)**: Admin → Pantalla TV gana selector **TV 1 / TV 2**, cada uno con su plantilla (Grid, Destacado, Menú con precios o Fotográfica), título, mostrar precios, pantalla de pedidos listos y segundos por pantalla (opciones **3/5/9/12/15 s**, mínimo 3 validado: un valor menor no se guarda y avisa). Cada televisor abre su dirección propia —**`/tv?tv=tv1`** y **`/tv?tv=tv2`**— copiable y abrible desde la barra superior, y la vista previa muestra el perfil elegido. Las **secciones de platos son compartidas** entre las dos TV (se aclara en Contenido y en Diseño); lo que cambia por televisor es el diseño. La vista TV pide su perfil a la API (`GET /tv?perfil=tv1|tv2`) y rota como mínimo cada 3 s; sin parámetro sigue siendo la TV 1 de siempre.
