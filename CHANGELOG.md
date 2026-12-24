@@ -1,5 +1,9 @@
 # Changelog
 
+## [2.26.1] - 2026-12-24
+### Corregido
+- **«Instalar app» ya no sale si Krunch ya está instalada en el equipo** (Elis 2026-12-24: el botón seguía apareciendo en el navegador aunque la app ya estaba instalada). Causa: `getInstalledRelatedApps()` devolvía vacío porque el manifiesto no se declaraba a sí mismo en `related_applications`; ahora sí (`platform: webapp`, URL del propio manifiesto, `prefer_related_applications: false`) y Chrome reporta la instalación también desde la pestaña. Además la instalación se recuerda en el equipo (`localStorage`) al abrir la app instalada o al instalarla, y si el navegador vuelve a ofrecer instalar (`beforeinstallprompt`, señal de que ya no está) la marca se borra y el botón reaparece.
+
 ## [2.26.0] - 2026-12-24
 ### Añadido
 - **La impresora solo vive en caja**: interruptor por equipo en la cabecera («Impresora en caja» / «Impresora aquí»), guardado en el propio equipo y **apagado por defecto**. El teléfono que factura ya no dispara el diálogo de impresión al enviar comandas ni al cobrar. Solo el equipo de caja, con el interruptor encendido una vez, imprime: comandas nuevas o editadas y recibos cobrados desde cualquier equipo salen solos en su tickera al llegar por el sondeo (sin reimprimir lo que ya existía al abrir). Los botones de reimprimir/ticket dicen «Se imprime en caja» y se deshabilitan en equipos sin impresora.
