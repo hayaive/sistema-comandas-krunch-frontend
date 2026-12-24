@@ -1,5 +1,9 @@
 # Changelog
 
+## [2.26.0] - 2026-12-24
+### Añadido
+- **La impresora solo vive en caja**: interruptor por equipo en la cabecera («Impresora en caja» / «Impresora aquí»), guardado en el propio equipo y **apagado por defecto**. El teléfono que factura ya no dispara el diálogo de impresión al enviar comandas ni al cobrar. Solo el equipo de caja, con el interruptor encendido una vez, imprime: comandas nuevas o editadas y recibos cobrados desde cualquier equipo salen solos en su tickera al llegar por el sondeo (sin reimprimir lo que ya existía al abrir). Los botones de reimprimir/ticket dicen «Se imprime en caja» y se deshabilitan en equipos sin impresora.
+
 ## [2.25.0] - 2026-12-24
 ### Corregido (auditoría completa 2026-12-24, hallazgos frontend)
 - **Secciones TV: ninguna es ninguna**: desmarcar la última sección de un televisor ya no vuelve a mostrar todas. Contrato coordinado con el backend: `seccionIds` null = todas (incluidas las nuevas), [] = ninguna («Ninguna sección marcada: TV no muestra platos») y [ids] = solo esas; borrar una sección tampoco resucita la selección a «todas». Requiere el backend con ese contrato (desplegar backend primero o junto).

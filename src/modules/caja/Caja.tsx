@@ -20,7 +20,7 @@ type Sub = 'cocina' | 'ventas'
 
 export function Caja({ usuario }: { usuario: Usuario }) {
   const db = useDb()
-  const print = usePrint()
+  const { print, imprimeAqui } = usePrint()
   const toast = useToast()
   const { ocupado, run } = useAccion()
   const subs: { id: Sub; nombre: string; permiso: 'cocina' | 'cobrar' }[] = [
@@ -136,7 +136,7 @@ export function Caja({ usuario }: { usuario: Usuario }) {
             <h3>Comandas en cocina</h3>
             <span className="pill">{enCocina.length} activas</span>
             <span className="demo-note">
-              Cada pedido se imprime automáticamente en la tickera de cocina. Esto es la misma comanda, en pantalla.
+              Cada pedido se imprime automáticamente en la caja (equipo con la impresora). Esto es la misma comanda, en pantalla.
             </span>
           </div>
           <div className="kgrid">
@@ -151,9 +151,10 @@ export function Caja({ usuario }: { usuario: Usuario }) {
                 </button>
                 <button
                   className="act"
+                  disabled={!imprimeAqui}
                   onClick={() => print(<ComandaPrint pedido={p} negocio={db.config.nombreNegocio} datos={db.config.datosTicket} />)}
                 >
-                  Reimprimir comanda
+                  {imprimeAqui ? 'Reimprimir comanda' : 'Se imprime en caja'}
                 </button>
                 <div style={{ display: 'flex', gap: 8 }}>
                   <button className="act" onClick={() => setAEditarId(p.id)}>
@@ -508,6 +509,7 @@ export function Caja({ usuario }: { usuario: Usuario }) {
               <button
                 className="cobrar"
                 style={{ padding: '11px 18px' }}
+                disabled={!imprimeAqui}
                 onClick={() =>
                   print(
                     <CobroPrint
@@ -526,7 +528,7 @@ export function Caja({ usuario }: { usuario: Usuario }) {
                   )
                 }
               >
-                Imprimir ticket del cliente
+                {imprimeAqui ? 'Imprimir ticket del cliente' : 'Ticket: se imprime en caja'}
               </button>
               <button
                 className="cobrar"
