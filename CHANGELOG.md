@@ -1,5 +1,9 @@
 # Changelog
 
+## [2.26.4] - 2026-12-24
+### Corregido
+- **Fuera el botón «Impresora en caja» de la cabecera** (Elis 2026-12-24: «quita ese botón»). El ajuste de impresión automática vive ahora discreto al pie de Admin («Impresión automática en este equipo»), apagado por defecto y guardado en el propio equipo: solo se enciende una vez en la caja con la tickera. Sin cambios de lógica: imprimir a mano siempre se puede en cualquier equipo y la automática sigue saliendo solo en caja.
+
 ## [2.26.3] - 2026-12-24
 ### Corregido
 - **Imprimir a mano siempre se puede** (aclaración de Elis 2026-12-24): lo que no debe pasar es que al enviar la comanda desde el teléfono se dispare la impresión sola; la persona en caja sí puede imprimir sin problema. Los botones «Imprimir comanda» (En cocina) e «Imprimir ticket del cliente» ya no salen deshabilitados ni dicen «Se imprime en caja»: imprimen en el equipo donde se tocan. La automática sigue igual: solo el equipo de caja marcado con el interruptor imprime solo comandas y recibos. El ticket de cierre también imprime a mano en cualquier equipo.
