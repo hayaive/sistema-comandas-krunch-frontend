@@ -13,7 +13,7 @@ import { confeti, useAccion } from '../../components/Toast'
    — el admin, o el usuario al que se le dé ese permiso. */
 export function CierreDia() {
   const db = useDb()
-  const { print } = usePrint()
+  const { printManual } = usePrint()
   const { ocupado, run } = useAccion()
   const [cierreObj, setCierreHecho] = useState<Cierre | null>(null)
   // Confirmación antes de cerrar (auditoría 2026-12-24): era un solo clic
@@ -196,7 +196,7 @@ export function CierreDia() {
               const c = await run(cerrarDia)
               if (!c) return
               setConfirmando(false)
-              print(<CierrePrint cierre={c} negocio={db.config.nombreNegocio} datos={db.config.datosTicket} />)
+              printManual(<CierrePrint cierre={c} negocio={db.config.nombreNegocio} datos={db.config.datosTicket} />)
               setCierreHecho(c)
               confeti()
             }}

@@ -4,23 +4,31 @@ import { useDb } from '../data/store'
 import type { Pedido } from '../data/types'
 import { CobroPrint, ComandaPrint } from './Tickets'
 
-/* Impresión solo en caja (Elis 2026-12-24): el teléfono que factura NO está
-   conectado a la impresora y no debe disparar el diálogo de impresión.
-   Cada equipo decide con un interruptor guardado en el propio equipo
-   (localStorage), apagado por defecto: solo el equipo de caja, donde está
-   la tickera, lo enciende una vez. Ese equipo imprime solo, al verlas por
-   el sondeo, las comandas nuevas/editadas y los recibos cobrados desde
-   cualquier equipo (teléfono incluido). */
+/* Impresión automática solo en caja (Elis 2026-12-24): el teléfono que
+   factura NO está conectado a la impresora, así que al enviar una comanda
+   o cobrar no debe dispararse el diálogo de impresión solo. Cada equipo
+   decide con un interruptor guardado en el propio equipo (localStorage),
+   apagado por defecto: solo el equipo de caja, donde está la tickera, lo
+   enciende una vez. Ese equipo imprime solo, al verlas por el sondeo, las
+   comandas nuevas/editadas y los recibos cobrados desde cualquier equipo
+   (teléfono incluido).
+   La impresión MANUAL es otra cosa (aclaración de Elis 2026-12-24): los
+   botones «Imprimir» siempre funcionan en cualquier equipo; quien está en
+   caja puede imprimir la comanda sin problema aunque su equipo no sea el
+   marcado como impresora automática. */
 
 const CLAVE = 'krunch-impresora-en-este-equipo'
 
 interface PrintApi {
+  /** Automática (enviar/cobrar/editar): solo en el equipo de caja marcado. */
   print: (contenido: ReactNode) => void
+  /** Manual (botón «Imprimir»): siempre, en cualquier equipo. */
+  printManual: (contenido: ReactNode) => void
   imprimeAqui: boolean
   setImprimeAqui: (v: boolean) => void
 }
 
-const PrintCtx = createContext<PrintApi>({ print: () => {}, imprimeAqui: false, setImprimeAqui: () => {} })
+const PrintCtx = createContext<PrintApi>({ print: () => {}, printManual: () => {}, imprimeAqui: false, setImprimeAqui: () => {} })
 export const usePrint = () => useContext(PrintCtx)
 
 const leerFlag = () => {
@@ -46,6 +54,8 @@ export function PrintProvider({ children }: { children: ReactNode }) {
     },
     [imprimeAqui, encolar],
   )
+
+  const printManual = useCallback((contenido: ReactNode) => encolar(contenido), [encolar])
 
   const setImprimeAqui = useCallback((v: boolean) => {
     try {
@@ -135,7 +145,7 @@ export function PrintProvider({ children }: { children: ReactNode }) {
   }, [job])
 
   return (
-    <PrintCtx.Provider value={{ print, imprimeAqui, setImprimeAqui }}>
+    <PrintCtx.Provider value={{ print, printManual, imprimeAqui, setImprimeAqui }}>
       {children}
       {job &&
         createPortal(
@@ -164,8 +174,8 @@ export function InterruptorImpresora() {
       aria-pressed={imprimeAqui}
       title={
         imprimeAqui
-          ? 'Este equipo imprime comandas y recibos (caja). Toca para apagarlo.'
-          : 'Este equipo no imprime: imprime la caja. Enciéndelo solo en el equipo con la impresora.'
+          ? 'Este equipo imprime solo las comandas y recibos (caja). Toca para apagarlo.'
+          : 'Este equipo no imprime solo: la automática sale en caja. Enciéndelo solo en el equipo con la impresora. Imprimir a mano siempre se puede.'
       }
       onClick={() => setImprimeAqui(!imprimeAqui)}
     >

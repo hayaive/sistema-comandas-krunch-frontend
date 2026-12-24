@@ -1,5 +1,9 @@
 # Changelog
 
+## [2.26.3] - 2026-12-24
+### Corregido
+- **Imprimir a mano siempre se puede** (aclaración de Elis 2026-12-24): lo que no debe pasar es que al enviar la comanda desde el teléfono se dispare la impresión sola; la persona en caja sí puede imprimir sin problema. Los botones «Imprimir comanda» (En cocina) e «Imprimir ticket del cliente» ya no salen deshabilitados ni dicen «Se imprime en caja»: imprimen en el equipo donde se tocan. La automática sigue igual: solo el equipo de caja marcado con el interruptor imprime solo comandas y recibos. El ticket de cierre también imprime a mano en cualquier equipo.
+
 ## [2.26.2] - 2026-12-24
 ### Corregido
 - **«Instalar app» ya no sale con la app instalada, ahora sí en escritorio** (Elis 2026-12-24: en v2.26.1 seguía saliendo aunque Chrome decía «Abrir en aplicación»). Causa: en Chrome/Edge de escritorio (140+) `getInstalledRelatedApps()` solo reporta la PWA instalada si la entrada `related_applications` trae el `id` absoluto de la app; sin `id` resolvía vacío. El manifiesto declara ahora `id` absoluto (`https://krunch.hayai.com.ve/`, el mismo de la instalación existente) y la entrada `webapp` con ese `id`. Además la detección es por estados: el botón no se muestra mientras se verifica, la ausencia se confirma en un rechequeo a los 1.5 s, y se vuelve a consultar al recuperar el foco, en `pageshow` y cuando la app instalada guarda su marca en el equipo (evento `storage`). Sin pedir borrar datos.
