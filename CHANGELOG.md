@@ -1,5 +1,9 @@
 # Changelog
 
+## [2.24.0] - 2026-12-24
+### Añadido
+- **Secciones por televisor**: Admin → Pantalla TV → Diseño gana **«Secciones que muestra · TV 1/TV 2»** con un interruptor por sección: un televisor puede mostrar solo Bebidas y el otro las comidas. Con todas marcadas muestra la cartelera completa (incluidas las secciones nuevas); desmarcar una deja seleccionadas las demás. El contenido se sigue armando una vez en «Contenido» y los ids de sección ahora viajan en el guardado para conservarse entre guardados. Requiere el backend con `seccionIds` por perfil (desplegar backend primero o junto).
+
 ## [2.23.1] - 2026-12-24
 ### Corregido
 - **En cocina no es venta**: el Histórico de ventas solo lista y cuenta pedidos cobrados («N venta(s) cobrada(s) · total…»); antes un pedido En cocina salía como «1 venta(s) · total pagado $0.00». Se quita el filtro por estado (ya no hay estados que filtrar: todo lo listado está pagado), la fecha mostrada es la de cobro y el vacío dice «Sin ventas cobradas…». Resumen y Cierre ya sumaban solo cobros. Requiere el backend que filtra el histórico por pagado/fecha de cobro; aun contra la API vieja la pantalla ya no cuenta cocina/por cobrar.

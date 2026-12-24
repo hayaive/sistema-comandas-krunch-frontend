@@ -86,6 +86,8 @@ body { overflow: hidden; }
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr);
 }
 .krunch .split.w-side { grid-template-columns: minmax(0, 1fr) clamp(300px, 28vw, 400px); }
+/* Diseño TV: plantilla · ajustes · secciones que muestra el televisor. */
+.krunch .split.tv-diseno { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr); }
 .krunch .split.fit { grid-template-rows: fit-content(100%); align-content: start; }
 .krunch .self-start { align-self: start; }
 .krunch .split.one { grid-template-columns: minmax(0, 1fr); }
@@ -310,6 +312,7 @@ body { overflow: hidden; }
     display: grid; flex: none; grid-template-columns: 1fr; grid-template-rows: none;
   }
   .krunch .split.w-side { grid-template-columns: 1fr; }
+  .krunch .split.tv-diseno { grid-template-columns: 1fr; }
   .krunch .panel, .krunch .subview.on, .krunch .asub.on { flex: none; }
   .krunch .cardbox.fill { overflow: visible; }
   .krunch .box-scroll, .krunch .list-scroll, .krunch .kgrid { overflow: visible; flex: none; }
