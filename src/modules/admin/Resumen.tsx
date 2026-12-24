@@ -44,7 +44,6 @@ export function Resumen({ usuario }: { usuario: Usuario }) {
   const [desde, setDesde] = useState(diaCaracas())
   const [hasta, setHasta] = useState(diaCaracas())
   const [busca, setBusca] = useState('')
-  const [estadoFiltro, setEstadoFiltro] = useState('')
   const [ventas, setVentas] = useState<VentaHistorial[]>([])
   const [truncado, setTruncado] = useState<string | null>(null)
   const [cargando, setCargando] = useState(false)
@@ -90,7 +89,7 @@ export function Resumen({ usuario }: { usuario: Usuario }) {
   const ventasFiltradas = ventas.filter((v) => {
     const q = busca.trim().toLowerCase()
     const texto = `#${v.numeroDia} jornada ${v.jornadaNumero} ${v.referencia} ${v.tomadoPor.nombre} ${v.items.map((i) => i.nombrePlato).join(' ')} ${v.pagos.map((pg) => `${pg.metodo} ${pg.cobradoPor} #${pg.numero}`).join(' ')}`.toLowerCase()
-    return (!q || texto.includes(q)) && (!estadoFiltro || v.estado === estadoFiltro)
+    return v.estado === 'pagado' && (!q || texto.includes(q))
   })
   const totalHistorico = ventasFiltradas
     .filter((v) => v.estado === 'pagado')
@@ -210,16 +209,9 @@ export function Resumen({ usuario }: { usuario: Usuario }) {
                 <button type="button" className="uperm-btn" onClick={() => { setDesde(diaCaracas(-6)); setHasta(diaCaracas()) }}>7 días</button>
                 <button type="button" className="uperm-btn" onClick={() => { setDesde(diaCaracas(-29)); setHasta(diaCaracas()) }}>30 días</button>
                 <input type="search" placeholder="Buscar por n.º, cliente, plato, método…" value={busca} onChange={(e) => setBusca(e.target.value)} />
-                <select value={estadoFiltro} onChange={(e) => setEstadoFiltro(e.target.value)} aria-label="Filtrar por estado">
-                  <option value="">Todos los estados</option>
-                  <option value="pagado">Pagado</option>
-                  <option value="anulado">Eliminado</option>
-                  <option value="cobrar">Por cobrar</option>
-                  <option value="cocina">En cocina</option>
-                </select>
               </div>
               <p className="cfg-note">
-                {cargando ? 'Cargando…' : errorHist || `${ventasFiltradas.length} venta(s) · total pagado ${fmtUsd(totalHistorico)} · toca una fila para ver el detalle completo.`}
+                {cargando ? 'Cargando…' : errorHist || `${ventasFiltradas.length} venta(s) cobrada(s) · total ${fmtUsd(totalHistorico)} · en cocina o por cobrar no cuenta como venta hasta cobrarse.`}
               </p>
               {!cargando && truncado && (
                 <p className="cfg-note" role="alert" style={{ fontWeight: 800, color: '#9a5200' }}>
@@ -231,7 +223,7 @@ export function Resumen({ usuario }: { usuario: Usuario }) {
                   <thead>
                     <tr>
                       <th># Pedido</th>
-                      <th>Fecha y hora</th>
+                      <th>Cobrado</th>
                       <th>Cliente</th>
                       <th>Detalle</th>
                       <th>Estado</th>
@@ -244,15 +236,11 @@ export function Resumen({ usuario }: { usuario: Usuario }) {
                       <Fragment key={v.id}>
                         <tr onClick={() => setAbierta(abierta === v.id ? null : v.id)} style={{ cursor: 'pointer' }}>
                           <td>#{v.numeroDia} <small>(jornada {v.jornadaNumero})</small></td>
-                          <td>{fechaHora(v.creadoEl)}</td>
+                          <td>{fechaHora(v.cobradoEl ?? v.creadoEl)}</td>
                           <td>{v.referencia}</td>
                           <td>{v.items.map((it) => `${it.cantidad}× ${it.nombrePlato}`).join(', ')}</td>
                           <td>
-                            {v.estado === 'anulado' ? (
-                              <span className="chip">Eliminado por {v.anuladoPor?.nombre}: {v.motivoAnulacion}</span>
-                            ) : (
-                              <span className="chip">{v.estado === 'cocina' ? 'En cocina' : v.estado === 'cobrar' ? 'Por cobrar' : 'Pagado'}</span>
-                            )}
+                            <span className="chip">Pagado</span>
                           </td>
                           <td className="r">
                             <b>{fmtUsd(v.totalUsd)}</b>
@@ -312,7 +300,7 @@ export function Resumen({ usuario }: { usuario: Usuario }) {
                     {!cargando && ventasFiltradas.length === 0 && (
                       <tr>
                         <td colSpan={7} style={{ color: 'var(--mut)' }}>
-                          Sin ventas en ese rango de fechas.
+                          Sin ventas cobradas en ese rango de fechas.
                         </td>
                       </tr>
                     )}
