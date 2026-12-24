@@ -16,6 +16,9 @@ export function CierreDia() {
   const print = usePrint()
   const { ocupado, run } = useAccion()
   const [cierreObj, setCierreHecho] = useState<Cierre | null>(null)
+  // Confirmación antes de cerrar (auditoría 2026-12-24): era un solo clic
+  // y un día sin ventas ($0) ni siquiera se podía cerrar.
+  const [confirmando, setConfirmando] = useState(false)
   const [buscaCierre, setBuscaCierre] = useState('')
   const [tab, setTab] = useState<'dia' | 'historial'>('dia')
   const cierresFiltrados = db.cierres.filter((c) => {
@@ -104,19 +107,14 @@ export function CierreDia() {
         </p>
         <button
           className="send"
-          disabled={pagosHoy.length === 0 || ocupado}
-          onClick={async () => {
-            const c = await run(cerrarDia)
-            if (!c) return
-            print(<CierrePrint cierre={c} negocio={db.config.nombreNegocio} datos={db.config.datosTicket} />)
-            setCierreHecho(c)
-            confeti()
-          }}
+          disabled={ocupado}
+          onClick={() => setConfirmando(true)}
         >
-          {ocupado ? 'Cerrando…' : 'Cerrar el día e imprimir cierre'}
+          Cerrar el día e imprimir cierre
         </button>
         <p className="cfg-note">
           Al cerrar, el día queda bloqueado en el historial del Admin y arranca una jornada nueva.
+          {pagosHoy.length === 0 && ' Hoy no hubo cobros: igual se puede cerrar la jornada en $0.'}
         </p>
       </div>
       </div>
@@ -170,6 +168,45 @@ export function CierreDia() {
       </div>
       )}
     </div>
+  {confirmando && (
+    <div className="veil on vuelto-veil" role="alertdialog" aria-modal="true" aria-label="Confirmar cierre del día">
+      <div className="vuelto-dialogo">
+        <h3>¿Cerrar el día?</h3>
+        <p>
+          {neto.numPedidos} pedido{neto.numPedidos === 1 ? '' : 's'} cobrado{neto.numPedidos === 1 ? '' : 's'} ·{' '}
+          {fmtUsd(totalDia)} netos ({fmtBsDe(totalDia, db.config.tasaBcv)}).
+          {pagosHoy.length === 0 && ' La jornada se cerrará en $0, sin ventas.'}
+        </p>
+        {db.pedidos.some((x) => x.estado === 'cocina' || x.estado === 'cobrar') && (
+          <p>
+            Ojo: todavía hay pedidos sin cobrar (en cocina o por cobrar). Al cerrar, la jornada
+            nueva arranca y esos pedidos quedan fuera de este cierre.
+          </p>
+        )}
+        <p>El día queda bloqueado en el historial y arranca una jornada nueva. No se puede deshacer.</p>
+        <div className="vuelto-acciones">
+          <button type="button" className="uperm-btn" disabled={ocupado} onClick={() => setConfirmando(false)}>
+            Cancelar
+          </button>
+          <button
+            type="button"
+            className="cobrar"
+            disabled={ocupado}
+            onClick={async () => {
+              const c = await run(cerrarDia)
+              if (!c) return
+              setConfirmando(false)
+              print(<CierrePrint cierre={c} negocio={db.config.nombreNegocio} datos={db.config.datosTicket} />)
+              setCierreHecho(c)
+              confeti()
+            }}
+          >
+            {ocupado ? 'Cerrando…' : 'Sí, cerrar el día'}
+          </button>
+        </div>
+      </div>
+    </div>
+  )}
   {cierreObj && (
     <div className="veil on" onClick={(e) => e.target === e.currentTarget && setCierreHecho(null)}>
       <div>

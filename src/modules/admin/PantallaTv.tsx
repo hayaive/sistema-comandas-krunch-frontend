@@ -174,7 +174,9 @@ export function PantallaTv() {
         sinSeccion,
         perfiles.map((pf) => ({
           ...pf,
-          seccionIds: pf.seccionIds.filter((id) => id !== borrada?.id),
+          // null = todas se queda en todas; una lista pierde la borrada
+          // (si era la única elegida queda [], ninguna: no resucita a todas).
+          seccionIds: pf.seccionIds === null ? null : pf.seccionIds.filter((id) => id !== borrada?.id),
         })),
       ),
       'Sección eliminada de la cartelera',
@@ -198,19 +200,22 @@ export function PantallaTv() {
       ),
     )
 
-  /* Secciones de este televisor: vacío = todas. Desmarcar una desde
-     «todas» deja seleccionadas las demás; marcarlas todas vuelve a
-     «todas» (vacío), para que una sección nueva salga sola. */
-  const muestraTodas = perfil.seccionIds.length === 0
-  const seccionVisible = (id: string) => muestraTodas || perfil.seccionIds.includes(id)
+  /* Secciones de este televisor, contrato null/[] (auditoría 2026-12-24,
+     coordinado con el backend): null = todas, [] = ninguna, [ids] = solo
+     esas. Desmarcar una desde «todas» deja seleccionadas las demás;
+     desmarcar la ÚLTIMA deja ninguna (antes [] se leía «todas» y la TV
+     volvía a mostrar todo); marcarlas todas vuelve a null, para que una
+     sección nueva salga sola. */
+  const muestraTodas = perfil.seccionIds === null
+  const muestraNinguna = perfil.seccionIds !== null && perfil.seccionIds.length === 0
+  const seccionVisible = (id: string) => muestraTodas || (perfil.seccionIds?.includes(id) ?? false)
   const alternarSeccion = (id: string, visible: boolean) => {
-    const actuales = muestraTodas ? secciones.map((s) => s.id) : perfil.seccionIds
+    const actuales = muestraTodas ? secciones.map((s) => s.id) : (perfil.seccionIds ?? [])
     const siguientes = visible
       ? [...new Set([...actuales, id])]
       : actuales.filter((x) => x !== id)
     setPerfil({
-      seccionIds:
-        siguientes.length === secciones.length ? [] : siguientes,
+      seccionIds: siguientes.length === secciones.length ? null : siguientes,
     })
   }
 
@@ -562,6 +567,7 @@ export function PantallaTv() {
             <p className="cfg-note tv-compartido">
               Marca qué secciones salen en <b>{perfil.nombre}</b> (ej. solo Bebidas aquí y las comidas en el otro
               televisor). Con <b>todas marcadas</b> muestra la cartelera completa, incluidas las secciones nuevas.
+              Si desmarcas <b>todas</b>, {perfil.nombre} no muestra ninguna sección.
             </p>
             <div className="box-scroll">
               {secciones.length === 0 && (
@@ -587,7 +593,9 @@ export function PantallaTv() {
                 <p className="cfg-note">
                   {muestraTodas
                     ? `${perfil.nombre} muestra todas las secciones.`
-                    : `${perfil.nombre} muestra ${perfil.seccionIds.length} de ${secciones.length} secciones.`}
+                    : muestraNinguna
+                      ? `Ninguna sección marcada: ${perfil.nombre} no muestra platos.`
+                      : `${perfil.nombre} muestra ${perfil.seccionIds?.length ?? 0} de ${secciones.length} secciones.`}
                 </p>
               )}
             </div>

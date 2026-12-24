@@ -39,7 +39,11 @@ export function Resumen({ usuario }: { usuario: Usuario }) {
   const db = useDb()
   const puedeCifras = tienePermiso(usuario, 'cifras')
 
-  const [aAnular, setAAnular] = useState<Pedido | null>(null)
+  // Pedido vivo por id, no foto al abrir (auditoría 2026-12-24).
+  const [aAnularId, setAAnularId] = useState<string | null>(null)
+  const aAnular = aAnularId
+    ? (db.pedidos.find((x) => x.id === aAnularId && (x.estado === 'cocina' || x.estado === 'cobrar')) ?? null)
+    : null
   const [vista, setVista] = useState<'resumen' | 'historico'>('resumen')
   const [desde, setDesde] = useState(diaCaracas())
   const [hasta, setHasta] = useState(diaCaracas())
@@ -278,7 +282,7 @@ export function Resumen({ usuario }: { usuario: Usuario }) {
                                 // (no hacía nada al tocarlo).
                                 const ped = db.pedidos.find((pp) => pp.id === v.id)
                                 return ped ? (
-                                  <button className="uperm-btn" onClick={() => setAAnular(ped)}>
+                                  <button className="uperm-btn" onClick={() => setAAnularId(ped.id)}>
                                     Eliminar pedido
                                   </button>
                                 ) : (
@@ -313,7 +317,7 @@ export function Resumen({ usuario }: { usuario: Usuario }) {
         </>
       )}
 
-      {aAnular && <AnularModal pedido={aAnular} usuario={usuario} onClose={() => setAAnular(null)} />}
+      {aAnular && <AnularModal pedido={aAnular} usuario={usuario} onClose={() => setAAnularId(null)} />}
     </>
   )
 }

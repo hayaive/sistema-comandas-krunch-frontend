@@ -331,7 +331,7 @@ export function Tv() {
 
         {actual.tipo === 'vacia' && (
           <div className="tv-vacia">
-            <p>La cartelera está vacía — agrega platos desde Admin → Pantalla TV</p>
+            <p>Esta pantalla no muestra platos — revisa las secciones en Admin → Pantalla TV</p>
           </div>
         )}
 

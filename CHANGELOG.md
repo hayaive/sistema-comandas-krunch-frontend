@@ -1,5 +1,16 @@
 # Changelog
 
+## [2.25.0] - 2026-12-24
+### Corregido (auditoría completa 2026-12-24, hallazgos frontend)
+- **Secciones TV: ninguna es ninguna**: desmarcar la última sección de un televisor ya no vuelve a mostrar todas. Contrato coordinado con el backend: `seccionIds` null = todas (incluidas las nuevas), [] = ninguna («Ninguna sección marcada: TV no muestra platos») y [ids] = solo esas; borrar una sección tampoco resucita la selección a «todas». Requiere el backend con ese contrato (desplegar backend primero o junto).
+- **Cortesía $0 cobrable**: un pedido de total $0 ya se puede registrar desde Por cobrar («Registrar cortesía $0»); antes el botón exigía un monto mayor que 0 y quedaba trabado. Requiere el backend que acepta cobro $0 para pedidos de total $0.
+- **Cierre con confirmación y día $0**: «Cerrar el día» pide confirmación con el resumen (y avisa si quedan pedidos sin cobrar); una jornada sin ventas ya se puede cerrar en $0 (antes el botón salía deshabilitado). Requiere el backend que permite cerrar sin cobros.
+- **Modales con el pedido vivo**: cobrar, editar y eliminar leen el pedido actualizado del sondeo, no la foto de cuando se abrió el modal; si otro equipo lo cobra/elimina mientras tanto, el modal se cierra con aviso en vez de cobrar un fantasma.
+- **La ficha del plato no sobrescribe el stock**: guardar precio/nombre/foto ya no revierte la cantidad en stock; si el plato ya controlaba stock, la cantidad solo cambia por ventas o por «Ajustar stock» (con motivo e historial), y la ficha muestra cuántas quedan al momento.
+- **Service worker con versión de verdad**: la caché toma la versión de la URL de registro (`/sw.js?v=<versión>`), así funciona aunque el despliegue copie el archivo tal cual; además el build falla si `dist/sw.js` quedara con el marcador sin sustituir.
+- **CSP por meta**: política de seguridad de contenido prudente en `index.html` (scripts solo propios; imágenes y conexión https por la API) y `referrer: same-origin`, mientras el servidor no permita cabeceras HTTP.
+- **CI**: workflow que compila (`npm ci` + build) y verifica el service worker en cada PR y push a main; falta marcarlo como chequeo requerido en la protección de main.
+
 ## [2.24.0] - 2026-12-24
 ### Añadido
 - **Secciones por televisor**: Admin → Pantalla TV → Diseño gana **«Secciones que muestra · TV 1/TV 2»** con un interruptor por sección: un televisor puede mostrar solo Bebidas y el otro las comidas. Con todas marcadas muestra la cartelera completa (incluidas las secciones nuevas); desmarcar una deja seleccionadas las demás. El contenido se sigue armando una vez en «Contenido» y los ids de sección ahora viajan en el guardado para conservarse entre guardados. Requiere el backend con `seccionIds` por perfil (desplegar backend primero o junto).

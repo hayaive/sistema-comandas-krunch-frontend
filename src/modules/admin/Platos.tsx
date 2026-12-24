@@ -276,9 +276,15 @@ export function Platos({ usuario }: { usuario: Usuario }) {
       toast('Completa nombre, categoría y un precio válido')
       return
     }
+    // Auditoría 2026-12-24: la ficha NO sobrescribe el stock absoluto al
+    // guardar. Si el plato ya controlaba stock y sigue controlándolo, el
+    // campo ni viaja: la cantidad solo cambia por ventas o por «Ajustar
+    // stock» (con motivo e historial). Antes, guardar el precio revertía
+    // en silencio las ventas/ajustes hechos mientras la ficha estaba abierta.
+    const yaControlaba = !!editando && editando.stockCantidad != null
     const stockNum = controlarStock ? Number(stockCantidad) : null
-    if (controlarStock && (!Number.isInteger(stockNum) || (stockNum as number) < 0)) {
-      toast('Escribe la cantidad en stock: un entero de 0 en adelante')
+    if (controlarStock && !yaControlaba && (!Number.isInteger(stockNum) || (stockNum as number) < 0)) {
+      toast('Escribe la cantidad inicial en stock: un entero de 0 en adelante')
       return
     }
     const datos = {
@@ -288,8 +294,9 @@ export function Platos({ usuario }: { usuario: Usuario }) {
       moneda,
       // Con foto nueva, fotoUrl la pone la subida; sin ella, la elegida (o vacía si la quitó).
       fotoUrl: fotoNueva ? (editando?.fotoUrl ?? '') : quitarFoto ? '' : fotoUrl,
-      // Sin «Controlar stock» va null: el plato se vende sin límite, como siempre.
-      stockCantidad: stockNum,
+      // Sin «Controlar stock» va null (se vende sin límite); al activarlo va
+      // la cantidad inicial; si ya controlaba, se omite (ver arriba).
+      ...(yaControlaba && controlarStock ? {} : { stockCantidad: stockNum }),
     }
     const trasGuardar = async (plato: Plato) => {
       if (fotoNueva) await subirFotoPlato(plato.id, fotoNueva)
@@ -591,9 +598,16 @@ export function Platos({ usuario }: { usuario: Usuario }) {
                   <i />
                 </span>
               </label>
-              {controlarStock && (
+              {controlarStock && editando && editando.stockCantidad != null ? (
+                <p className="cfg-note" style={{ margin: 0 }}>
+                  Quedan{' '}
+                  <b>{db.platos.find((x) => x.id === editando.id)?.stockCantidad ?? editando.stockCantidad}</b>{' '}
+                  en stock (al momento). Guardar esta ficha no cambia esa cantidad: para
+                  corregirla usa «Ajustar stock», que pide motivo y deja historial.
+                </p>
+              ) : controlarStock ? (
                 <label className="stock-cantidad">
-                  Cantidad en stock
+                  Cantidad inicial en stock
                   <input
                     type="number"
                     inputMode="numeric"
@@ -605,7 +619,7 @@ export function Platos({ usuario }: { usuario: Usuario }) {
                     required
                   />
                 </label>
-              )}
+              ) : null}
               <p className="cfg-note" style={{ margin: 0 }}>
                 {controlarStock
                   ? 'Cada venta descuenta una unidad. Al llegar a 0 el plato se muestra «Agotado» y el Mesero no lo puede agregar; con 5 o menos avisa «Quedan N».'

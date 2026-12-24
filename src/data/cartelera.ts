@@ -23,9 +23,11 @@ export function perfilesDe(cart: Cartelera): CarteleraPerfil[] {
       mostrarPrecios: p?.mostrarPrecios ?? cart.mostrarPrecios,
       incluirPedidosListos: p?.incluirPedidosListos ?? cart.incluirPedidosListos,
       segundosPorPantalla: p?.segundosPorPantalla ?? cart.segundosPorPantalla,
+      // Contrato null/[] (auditoría 2026-12-24): null o ausente (API vieja
+      // sin el campo) = todas; [] se conserva = ninguna, NO cae en todas.
       seccionIds: Array.isArray(p?.seccionIds)
         ? p.seccionIds.filter((x): x is string => typeof x === 'string')
-        : [],
+        : null,
     }
   })
 }
