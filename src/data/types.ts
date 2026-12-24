@@ -193,7 +193,7 @@ export interface Usuario {
 }
 
 /** Plantillas de la cartelera digital (vista /tv): cómo se ven las pantallas. */
-export type CarteleraPlantilla = 'grid' | 'destacado' | 'menu' | 'foto'
+export type CarteleraPlantilla = 'grid' | 'heroe' | 'menu' | 'burbujas' | 'destacado' | 'foto'
 
 /** Una sección de la cartelera: un grupo ordenado de platos con su título. */
 export interface CarteleraSeccion { id: string; titulo: string; platoIds: string[] }
