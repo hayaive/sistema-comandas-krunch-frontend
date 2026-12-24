@@ -1,5 +1,5 @@
-/* Perfiles de la cartelera (TV 1 / TV 2): las secciones son compartidas y
-   cada televisor tiene su diseño. La raíz de la cartelera espeja tv1 por
+/* Perfiles de la cartelera (TV 1 / TV 2): el contenido se arma una vez y
+   cada televisor tiene su diseño y elige qué secciones muestra. La raíz de la cartelera espeja tv1 por
    compatibilidad; estos helpers mantienen esa regla en un solo sitio y
    toleran una API vieja que todavía no devuelva `perfiles`. */
 import type { Cartelera, CarteleraPerfil, CarteleraPerfilId } from './types'
@@ -23,6 +23,9 @@ export function perfilesDe(cart: Cartelera): CarteleraPerfil[] {
       mostrarPrecios: p?.mostrarPrecios ?? cart.mostrarPrecios,
       incluirPedidosListos: p?.incluirPedidosListos ?? cart.incluirPedidosListos,
       segundosPorPantalla: p?.segundosPorPantalla ?? cart.segundosPorPantalla,
+      seccionIds: Array.isArray(p?.seccionIds)
+        ? p.seccionIds.filter((x): x is string => typeof x === 'string')
+        : [],
     }
   })
 }

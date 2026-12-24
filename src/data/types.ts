@@ -201,7 +201,8 @@ export interface CarteleraSeccion { id: string; titulo: string; platoIds: string
 /** Los dos televisores del local: cada uno abre /tv?tv=tv1 o /tv?tv=tv2. */
 export type CarteleraPerfilId = 'tv1' | 'tv2'
 
-/** Diseño propio de un televisor; las SECCIONES (contenido) son compartidas. */
+/** Diseño propio de un televisor; el contenido se arma una vez y cada
+    televisor elige qué secciones muestra (`seccionIds`, vacío = todas). */
 export interface CarteleraPerfil {
   id: CarteleraPerfilId
   nombre: string
@@ -211,6 +212,8 @@ export interface CarteleraPerfil {
   incluirPedidosListos: boolean
   /** Rotación de pantallas; mínimo 3 s (lo valida la UI y la API). */
   segundosPorPantalla: number
+  /** Secciones que muestra este televisor; vacío = todas. */
+  seccionIds: string[]
 }
 
 /** Cartelera digital de la TV (§6.9): secciones compartidas + un perfil de

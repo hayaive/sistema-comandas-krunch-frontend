@@ -5,6 +5,8 @@
    con el mensaje de la API para mostrarlos en el toast. */
 import type { Cartelera, Categoria, Cierre, MetodoPago, Pago, Pedido, Permiso, Plato, Rol, StockMovimiento, Usuario } from './types'
 import { carteleraConPerfiles, perfilesDe, SEGUNDOS_MINIMOS } from './cartelera'
+
+const ES_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 import { api } from '../lib/api'
 import {
   aCierre, aPago, aPedido, aplicar, carteleraAParche, getSnapshot, refrescar,
@@ -298,7 +300,8 @@ export async function guardarMetodo(id: string | null, datos: Partial<Omit<Metod
   await refrescar('metodos')
 }
 
-/** Reemplaza la cartelera completa: secciones compartidas + perfiles TV 1/TV 2.
+/** Reemplaza la cartelera completa: contenido + perfiles TV 1/TV 2
+    (cada uno con las secciones que muestra).
     La raíz del PUT espeja tv1 por compatibilidad; la API sincroniza
     `platos.enTv` con la membresía de las secciones. */
 export async function guardarCartelera(cart: Cartelera, tvActiva = getSnapshot().config.tvActiva): Promise<void> {
@@ -321,7 +324,13 @@ export async function guardarCartelera(cart: Cartelera, tvActiva = getSnapshot()
       incluirPedidosListos: normalizada.incluirPedidosListos,
       segundosPorPantalla: normalizada.segundosPorPantalla,
       perfiles: normalizada.perfiles,
-      secciones: normalizada.secciones.map((s) => ({ titulo: s.titulo, platoIds: s.platoIds })),
+      // El id viaja para que la sección lo conserve entre guardados y la
+      // selección por televisor (seccionIds) no se pierda.
+      secciones: normalizada.secciones.map((s) => ({
+        ...(ES_UUID.test(s.id) ? { id: s.id } : {}),
+        titulo: s.titulo,
+        platoIds: s.platoIds,
+      })),
     })
     aplicar(carteleraAParche(r, normalizada.perfiles))
   } catch (e) {
