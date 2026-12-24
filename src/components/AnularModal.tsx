@@ -18,9 +18,9 @@ export function AnularModal({
   return (
     <div className="veil on" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div className="cardbox" style={{ width: 'min(420px,100%)' }}>
-        <h3>Anular el pedido #{pedido.numeroDia}</h3>
+        <h3>Eliminar el pedido #{pedido.numeroDia}</h3>
         <p className="cfg-note" style={{ marginTop: 0 }}>
-          Quedará registrado: anulado por {usuario.nombre}, con el motivo. No sumará en el cierre.
+          Quedará registrado: eliminado por {usuario.nombre}, con el motivo. No sumará en el cierre.
         </p>
         <input
           className="who"
@@ -39,11 +39,11 @@ export function AnularModal({
               const ok = await run(async () => {
                 await anularPedido(pedido.id, motivo)
                 return true
-              }, `Pedido #${pedido.numeroDia} anulado y registrado`)
+              }, `Pedido #${pedido.numeroDia} eliminado y registrado`)
               if (ok) onClose()
             }}
           >
-            {ocupado ? 'Anulando…' : 'Sí, anular'}
+            {ocupado ? 'Eliminando…' : 'Sí, eliminar'}
           </button>
           <button className="uperm-btn" onClick={onClose}>
             Volver

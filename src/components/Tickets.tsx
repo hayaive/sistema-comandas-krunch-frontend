@@ -24,7 +24,7 @@ export function TicketCard({
             : pedido.estado === 'pagado'
               ? 'Pagado'
               : pedido.estado === 'anulado'
-                ? 'Anulado'
+                ? 'Eliminado'
                 : 'En cocina'}
         </span>
       </div>

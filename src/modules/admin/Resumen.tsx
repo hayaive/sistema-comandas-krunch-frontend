@@ -191,7 +191,7 @@ export function Resumen({ usuario }: { usuario: Usuario }) {
                     </div>
                     <div className="rstat">
                       <b>{pedidosHoy.filter((p) => p.estado === 'anulado').length}</b>
-                      <span>Anulados</span>
+                      <span>Eliminados</span>
                     </div>
                   </div>
                   <p className="cfg-note">Cifras del negocio: visibles solo aquí, con el permiso de cifras.</p>
@@ -213,7 +213,7 @@ export function Resumen({ usuario }: { usuario: Usuario }) {
                 <select value={estadoFiltro} onChange={(e) => setEstadoFiltro(e.target.value)} aria-label="Filtrar por estado">
                   <option value="">Todos los estados</option>
                   <option value="pagado">Pagado</option>
-                  <option value="anulado">Anulado</option>
+                  <option value="anulado">Eliminado</option>
                   <option value="cobrar">Por cobrar</option>
                   <option value="cocina">En cocina</option>
                 </select>
@@ -249,7 +249,7 @@ export function Resumen({ usuario }: { usuario: Usuario }) {
                           <td>{v.items.map((it) => `${it.cantidad}× ${it.nombrePlato}`).join(', ')}</td>
                           <td>
                             {v.estado === 'anulado' ? (
-                              <span className="chip">Anulado por {v.anuladoPor?.nombre}: {v.motivoAnulacion}</span>
+                              <span className="chip">Eliminado por {v.anuladoPor?.nombre}: {v.motivoAnulacion}</span>
                             ) : (
                               <span className="chip">{v.estado === 'cocina' ? 'En cocina' : v.estado === 'cobrar' ? 'Por cobrar' : 'Pagado'}</span>
                             )}
@@ -267,7 +267,7 @@ export function Resumen({ usuario }: { usuario: Usuario }) {
                             <td colSpan={7}>
                               <b>Tomó:</b> {v.tomadoPor.nombre}
                               {v.cobradoEl && <> · <b>Cobrado:</b> {fechaHora(v.cobradoEl)}</>}
-                              {v.anuladoEl && <> · <b>Anulado:</b> {fechaHora(v.anuladoEl)}</>}
+                              {v.anuladoEl && <> · <b>Eliminado:</b> {fechaHora(v.anuladoEl)}</>}
                               <br />
                               {v.items.map((it, k) => (
                                 <span key={k}>
@@ -291,12 +291,12 @@ export function Resumen({ usuario }: { usuario: Usuario }) {
                                 const ped = db.pedidos.find((pp) => pp.id === v.id)
                                 return ped ? (
                                   <button className="uperm-btn" onClick={() => setAAnular(ped)}>
-                                    Anular pedido
+                                    Eliminar pedido
                                   </button>
                                 ) : (
                                   <>
-                                    <button className="uperm-btn" disabled title="Solo se pueden anular pedidos de la jornada actual">
-                                      Anular pedido
+                                    <button className="uperm-btn" disabled title="Solo se pueden eliminar pedidos de la jornada actual">
+                                      Eliminar pedido
                                     </button>{' '}
                                     <small style={{ color: 'var(--mut)', fontWeight: 700 }}>
                                       Solo se anulan pedidos de la jornada actual; este ya cerró.
