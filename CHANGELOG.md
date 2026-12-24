@@ -1,5 +1,9 @@
 # Changelog
 
+## [2.22.2] - 2026-12-24
+### Corregido
+- **«Eliminar» en vez de «Anular»**: en En cocina, Por cobrar, Resumen e histórico el botón y los textos visibles dicen **Eliminar / Eliminado** (antes Anular/Anulado, residuo de una versión anterior). La ventana de confirmación pide el motivo igual y queda registrado; la lógica y el histórico interno no cambian.
+
 ## [2.22.1] - 2026-12-24
 ### Corregido
 - **Editar solo En cocina**: en Por cobrar ya no aparece el botón «Editar» (quedan Anular y Cobrar); una comanda lista para cobrar no se modifica. Editar sigue disponible en En cocina. Al editar, el tope de stock en pantalla usa la diferencia neta (subir una línea existente también se chequea; quitar y agregar compensa). Requiere el backend que rechaza editar pedidos en «cobrar» (409) para que la regla no dependa solo de la pantalla.
