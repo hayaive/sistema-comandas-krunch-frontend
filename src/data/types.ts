@@ -202,7 +202,8 @@ export interface CarteleraSeccion { id: string; titulo: string; platoIds: string
 export type CarteleraPerfilId = 'tv1' | 'tv2'
 
 /** Diseño propio de un televisor; el contenido se arma una vez y cada
-    televisor elige qué secciones muestra (`seccionIds`, vacío = todas). */
+    televisor elige qué secciones muestra (`seccionIds`: null = todas,
+    [] = ninguna, [ids] = solo esas; auditoría 2026-12-24). */
 export interface CarteleraPerfil {
   id: CarteleraPerfilId
   nombre: string
@@ -212,8 +213,9 @@ export interface CarteleraPerfil {
   incluirPedidosListos: boolean
   /** Rotación de pantallas; mínimo 3 s (lo valida la UI y la API). */
   segundosPorPantalla: number
-  /** Secciones que muestra este televisor; vacío = todas. */
-  seccionIds: string[]
+  /** Secciones que muestra este televisor: null = todas (incluidas las
+      nuevas), [] = ninguna, [ids] = solo esas. */
+  seccionIds: string[] | null
 }
 
 /** Cartelera digital de la TV (§6.9): secciones compartidas + un perfil de

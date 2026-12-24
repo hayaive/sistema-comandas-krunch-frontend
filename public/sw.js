@@ -2,10 +2,16 @@
    Limpieza interna (Elis 2026-12-14): al activarse borra TODAS las
    cachés viejas y el manifiesto/iconos van siempre a la red primero,
    para que un cambio de icono se vea sin que el cliente borre nada.
-   La caché lleva la versión de la app (auditoría 2026-12-20): el build
-   reemplaza __APP_VERSION__ por la de package.json, así cada versión
-   estrena caché y la anterior se borra sola al activarse. */
-const CACHE = 'krunch-__APP_VERSION__'
+   La caché lleva la versión de la app (auditoría 2026-12-20): cada
+   versión estrena caché y la anterior se borra sola al activarse.
+   Auditoría 2026-12-24: en producción el SW se servía con el marcador
+   sin sustituir (el despliegue pisaba dist/sw.js), así que la versión
+   se lee de la propia URL de registro (/sw.js?v=<versión>, ver
+   main.tsx) y el marcador del build queda solo de respaldo: funciona
+   aunque el servidor copie este archivo tal cual. */
+const VERSION_SW =
+  new URL(self.location.href).searchParams.get('v') || '__APP_VERSION__'
+const CACHE = `krunch-${VERSION_SW}`
 self.addEventListener('install', (e) => {
   e.waitUntil(
     caches.open(CACHE)

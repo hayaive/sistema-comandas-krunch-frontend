@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useDb } from '../../data/store'
 import { cobrarMixto, cobrarPedido, marcarListo, tienePermiso } from '../../data/actions'
 import type { Pedido, Usuario } from '../../data/types'
@@ -36,9 +36,21 @@ export function Caja({ usuario }: { usuario: Usuario }) {
   // La API ya devuelve solo los cobros de la jornada abierta.
   const pagosHoy = db.pagos
 
-  const [aCobrar, setACobrar] = useState<Pedido | null>(null)
-  const [aEditar, setAEditar] = useState<Pedido | null>(null)
-  const [aAnular, setAAnular] = useState<Pedido | null>(null)
+  // Auditoría 2026-12-24: los modales guardan el ID y leen el pedido VIVO
+  // del store (que se refresca por sondeo). Antes guardaban el objeto tal
+  // cual al abrir: si otro equipo editaba/cobraba/eliminaba la comanda, el
+  // modal seguía mostrando —y cobrando— la foto vieja.
+  const [aCobrarId, setACobrarId] = useState<string | null>(null)
+  const [aEditarId, setAEditarId] = useState<string | null>(null)
+  const [aAnularId, setAAnularId] = useState<string | null>(null)
+  const vivo = (id: string | null, estados: Pedido['estado'][]) =>
+    id ? (db.pedidos.find((x) => x.id === id && estados.includes(x.estado)) ?? null) : null
+  const aCobrar = vivo(aCobrarId, ['cobrar'])
+  const aEditar = vivo(aEditarId, ['cocina'])
+  const aAnular = vivo(aAnularId, ['cocina', 'cobrar'])
+  // Mientras ESTE equipo cobra, el pedido pasa a «pagado» en el store antes
+  // de cerrar el modal: sin esta guarda saltaría el aviso de «otro equipo».
+  const cobrandoRef = useRef(false)
   const [cobradoOk, setCobradoOk] = useState<{
     pedido: Pedido
     metodo: string
@@ -57,6 +69,23 @@ export function Caja({ usuario }: { usuario: Usuario }) {
   // Alerta de excedente (Elis 2026-12-14): cobrar de más exige confirmar el vuelto.
   const [confirmarVuelto, setConfirmarVuelto] = useState<{ excedenteUsd: number; ejecutar: () => void } | null>(null)
 
+  // Si el pedido abierto ya no está vivo (lo cobraron/eliminaron en otro
+  // equipo), el modal se cierra solo con aviso en vez de cobrar un fantasma.
+  useEffect(() => {
+    if (aCobrarId && !aCobrar && !cobrandoRef.current) {
+      setACobrarId(null)
+      setMixto(null)
+      setRecibido(null)
+      toast('Ese pedido ya no está por cobrar (¿lo cobraron en otro equipo?)')
+    }
+    if (aEditarId && !aEditar) {
+      setAEditarId(null)
+      toast('Ese pedido ya no está en cocina (¿lo movieron en otro equipo?)')
+    }
+    if (aAnularId && !aAnular) setAAnularId(null)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [aCobrarId, aCobrar, aEditarId, aEditar, aAnularId, aAnular])
+
 
   // Editar = la misma pantalla del Mesero, precargada con la comanda.
   // Solo En cocina (Elis 2026-12-24): ya en Por cobrar no se edita, solo Eliminar/Cobrar.
@@ -66,7 +95,7 @@ export function Caja({ usuario }: { usuario: Usuario }) {
         usuario={usuario}
         editando={aEditar}
         onTerminar={(nuevo) => {
-          setAEditar(null)
+          setAEditarId(null)
           if (!nuevo) return
           toast(`Pedido #${nuevo.numeroDia} editado`)
           // Cocina recibe la versión corregida (como al enviar: se imprime sola)
@@ -127,10 +156,10 @@ export function Caja({ usuario }: { usuario: Usuario }) {
                   Reimprimir comanda
                 </button>
                 <div style={{ display: 'flex', gap: 8 }}>
-                  <button className="act" onClick={() => setAEditar(p)}>
+                  <button className="act" onClick={() => setAEditarId(p.id)}>
                     Editar
                   </button>
-                  <button className="act danger" onClick={() => setAAnular(p)}>Eliminar</button>
+                  <button className="act danger" onClick={() => setAAnularId(p.id)}>Eliminar</button>
                 </div>
               </TicketCard>
             ))}
@@ -161,13 +190,13 @@ export function Caja({ usuario }: { usuario: Usuario }) {
                     </span>
                   </div>
                   <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-                    <button className="uperm-btn danger" onClick={() => setAAnular(p)}>Eliminar</button>
+                    <button className="uperm-btn danger" onClick={() => setAAnularId(p.id)}>Eliminar</button>
                     <button
                   className="cobrar"
                   onClick={() => {
                     setMixto(null)
                     setRecibido(null)
-                    setACobrar(p)
+                    setACobrarId(p.id)
                   }}
                 >
                       Cobrar
@@ -228,10 +257,10 @@ export function Caja({ usuario }: { usuario: Usuario }) {
         </div>
       )}
 
-      {aAnular && <AnularModal pedido={aAnular} usuario={usuario} onClose={() => setAAnular(null)} />}
+      {aAnular && <AnularModal pedido={aAnular} usuario={usuario} onClose={() => setAAnularId(null)} />}
 
       {aCobrar && (
-        <div className="veil on" onClick={(e) => e.target === e.currentTarget && setACobrar(null)}>
+        <div className="veil on" onClick={(e) => e.target === e.currentTarget && setACobrarId(null)}>
           <div>
             <button
               type="button"
@@ -240,7 +269,7 @@ export function Caja({ usuario }: { usuario: Usuario }) {
               onClick={() => {
                 setMixto(null)
                 setRecibido(null)
-                setACobrar(null)
+                setACobrarId(null)
               }}
             >
               ← Volver a por cobrar
@@ -261,16 +290,23 @@ export function Caja({ usuario }: { usuario: Usuario }) {
                   const recibidoNum = parseMonto(valorTxt)
                   const recibidoUsd = enBs ? aUsd(recibidoNum, tasa) : recibidoNum
                   const dif = redondea(recibidoUsd - total)
-                  const puedeCobrar = !!elegido && recibidoNum > 0 && dif >= 0
+                  // Cortesía $0 (auditoría 2026-12-24): un pedido de total
+                  // $0 se registra cobrando $0; antes el botón exigía un
+                  // monto > 0 y la cortesía quedaba trabada en Por cobrar.
+                  const esCortesia = total <= 0
+                  const puedeCobrar =
+                    !!elegido && dif >= 0 && (esCortesia ? recibidoNum >= 0 : recibidoNum > 0)
                   const ejecutarCobro = async () => {
                     if (!elegido) return
+                    cobrandoRef.current = true
                     const pedido = aCobrar
                     // En Bs se envían los bolívares REALES recibidos
                     // (montoBs), no solo su conversión a $ (hallazgo 4).
                     const r = await run(() =>
                       cobrarPedido(pedido.id, elegido.id, recibidoUsd, enBs ? recibidoNum : undefined),
                     )
-                    if (!r?.length) return
+                    if (!r?.length) { cobrandoRef.current = false; return }
+                    cobrandoRef.current = false
                     setCobradoOk({
                       pedido,
                       metodo: r[0].metodoNombre,
@@ -282,7 +318,7 @@ export function Caja({ usuario }: { usuario: Usuario }) {
                       recibidoBs: r[0].montoBs,
                       cobradoEl: r[0].creadoEl,
                     })
-                    setACobrar(null)
+                    setACobrarId(null)
                   }
                   return (
                     <div className="cobrar-form">
@@ -316,6 +352,11 @@ export function Caja({ usuario }: { usuario: Usuario }) {
                           onFocus={(e) => e.target.select()}
                         />
                       </label>
+                      {esCortesia && (
+                        <span className="mixto-equiv">
+                          Pedido de cortesía: se registra en $0, sin pago del cliente.
+                        </span>
+                      )}
                       {recibidoNum > 0 && (
                         <span className="mixto-equiv">
                           {enBs ? `≈ ${fmtUsd(recibidoUsd)}` : `≈ ${fmtBsDe(recibidoNum, tasa)}`}
@@ -343,8 +384,13 @@ export function Caja({ usuario }: { usuario: Usuario }) {
                           }
                         }}
                       >
-                        {ocupado ? 'Cobrando…' : `Cobrar ${enBs ? fmtBsDe(total, tasa) : fmtUsd(total)}`}
+                        {ocupado
+                          ? 'Cobrando…'
+                          : esCortesia
+                            ? 'Registrar cortesía $0'
+                            : `Cobrar ${enBs ? fmtBsDe(total, tasa) : fmtUsd(total)}`}
                       </button>
+                      {!esCortesia && (
                       <button
                         type="button"
                         className="uperm-btn"
@@ -358,6 +404,7 @@ export function Caja({ usuario }: { usuario: Usuario }) {
                       >
                         Pago mixto (parte y parte)
                       </button>
+                      )}
                     </div>
                   )
                 })()}
@@ -376,9 +423,11 @@ export function Caja({ usuario }: { usuario: Usuario }) {
                 onVolver={() => setMixto(null)}
                 onCobrar={(partes, excedenteUsd) => {
                   const ejecutar = async () => {
+                    cobrandoRef.current = true
                     const pedido = aCobrar
                     const r = await run(() => cobrarMixto(pedido.id, partes))
-                    if (!r?.length) return
+                    if (!r?.length) { cobrandoRef.current = false; return }
+                    cobrandoRef.current = false
                     const bs = r.reduce((a, x) => a + (x.montoBs ?? 0), 0)
                     const vuelto = r.reduce((a, x) => a + (x.vueltoUsd ?? 0), 0)
                     const vueltoBs = r.reduce((a, x) => a + (x.vueltoBs ?? 0), 0)
@@ -394,7 +443,7 @@ export function Caja({ usuario }: { usuario: Usuario }) {
                       cobradoEl: r[0].creadoEl,
                     })
                     setMixto(null)
-                    setACobrar(null)
+                    setACobrarId(null)
                   }
                   if (excedenteUsd > 0) {
                     setConfirmarVuelto({ excedenteUsd, ejecutar: () => void ejecutar() })

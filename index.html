@@ -8,6 +8,21 @@
          (verificado en captura), así que el zoom no rompe el layout. -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#F2541B" />
+    <!-- Seguridad (auditoría 2026-12-24): el frontend se sirve estático y
+         no se pudieron fijar cabeceras HTTP desde el repo, así que la CSP
+         va por meta. Prudente para no romper: scripts solo propios; estilos
+         propios + en línea (la app usa style={{}} y la hoja de impresión);
+         imágenes propias, data:/blob: (foto del plato antes de subir) y
+         https: (fotos servidas por la API); conexión https:/wss: porque el
+         origen de la API (VITE_API_URL) se fija al desplegar, no en el repo
+         (localhost/127.0.0.1 quedan permitidos para desarrollo local).
+         Si el servidor permite cabeceras, moverla ahí y añadir
+         frame-ancestors 'none' + X-Content-Type-Options: nosniff. -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https: http://localhost:* http://127.0.0.1:*; connect-src 'self' https: wss: http://localhost:* http://127.0.0.1:*; font-src 'self' data:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'"
+    />
+    <meta name="referrer" content="same-origin" />
     <meta name="description" content="Krunch · Sistema de comandas para puesto de comida. Hecho por Hayai." />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" href="/icon-192.png" />

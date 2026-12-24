@@ -15,7 +15,13 @@ const swVersionado = (): Plugin => ({
   apply: 'build',
   closeBundle() {
     const ruta = resolve('dist/sw.js')
-    writeFileSync(ruta, readFileSync(ruta, 'utf8').replaceAll('__APP_VERSION__', pkg.version))
+    const salida = readFileSync(ruta, 'utf8').replaceAll('__APP_VERSION__', pkg.version)
+    // Auditoría 2026-12-24: producción sirvió el marcador sin sustituir.
+    // Si vuelve a pasar, el build FALLA aquí en vez de desplegarlo.
+    if (salida.includes('__APP_VERSION__')) {
+      throw new Error('dist/sw.js quedó con __APP_VERSION__ sin sustituir')
+    }
+    writeFileSync(ruta, salida)
   },
 })
 
