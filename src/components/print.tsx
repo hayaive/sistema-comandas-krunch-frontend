@@ -7,7 +7,8 @@ import { CobroPrint, ComandaPrint } from './Tickets'
 /* Impresión automática solo en caja (Elis 2026-12-24): el teléfono que
    factura NO está conectado a la impresora, así que al enviar una comanda
    o cobrar no debe dispararse el diálogo de impresión solo. Cada equipo
-   decide con un interruptor guardado en el propio equipo (localStorage),
+   decide con un ajuste guardado en el propio equipo (localStorage,
+   discreto al pie de Admin, sin botón en la cabecera),
    apagado por defecto: solo el equipo de caja, donde está la tickera, lo
    enciende una vez. Ese equipo imprime solo, al verlas por el sondeo, las
    comandas nuevas/editadas y los recibos cobrados desde cualquier equipo
@@ -164,24 +165,37 @@ export function PrintProvider({ children }: { children: ReactNode }) {
   )
 }
 
-/** Interruptor por equipo: encendido solo en la caja con la tickera. */
-export function InterruptorImpresora() {
+/** Ajuste discreto (Admin, al pie): Elis pidió quitar el botón de la
+ * cabecera (2026-12-24). El ajuste vive aquí, apagado por defecto; solo
+ * se enciende una vez en el equipo de caja con la tickera. Imprimir a
+ * mano siempre se puede en cualquier equipo. */
+export function AjusteImpresora() {
   const { imprimeAqui, setImprimeAqui } = usePrint()
   return (
-    <button
-      type="button"
-      className={`impresora-btn${imprimeAqui ? ' on' : ''}`}
-      aria-pressed={imprimeAqui}
-      title={
-        imprimeAqui
-          ? 'Este equipo imprime solo las comandas y recibos (caja). Toca para apagarlo.'
-          : 'Este equipo no imprime solo: la automática sale en caja. Enciéndelo solo en el equipo con la impresora. Imprimir a mano siempre se puede.'
-      }
-      onClick={() => setImprimeAqui(!imprimeAqui)}
+    <div
+      style={{
+        display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap',
+        marginTop: 18, padding: '12px 16px', borderRadius: 14,
+        border: '1px solid #f0dfc8', background: '#fffaf2', fontSize: '.86rem',
+      }}
     >
-      <span className="imp-dot" />
-      <span className="imp-larga">Impresora {imprimeAqui ? 'aquí' : 'en caja'}</span>
-      <span className="imp-corta">{imprimeAqui ? 'Imprime aquí' : 'Imprime en caja'}</span>
-    </button>
+      <div style={{ flex: '1 1 260px' }}>
+        <b>Impresión automática en este equipo</b>
+        <div style={{ color: '#8a6d4f', marginTop: 2 }}>
+          {imprimeAqui
+            ? 'Encendida: este equipo es la caja e imprime solo comandas y recibos.'
+            : 'Apagada: este equipo no imprime solo (la automática sale en caja). Enciéndela solo en el equipo con la impresora. Imprimir a mano siempre se puede.'}
+        </div>
+      </div>
+      <button
+        type="button"
+        className={`impresora-btn${imprimeAqui ? ' on' : ''}`}
+        aria-pressed={imprimeAqui}
+        onClick={() => setImprimeAqui(!imprimeAqui)}
+      >
+        <span className="imp-dot" />
+        {imprimeAqui ? 'Impresora aquí' : 'Impresora en caja'}
+      </button>
+    </div>
   )
 }
