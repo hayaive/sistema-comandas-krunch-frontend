@@ -20,7 +20,7 @@ type Sub = 'cocina' | 'ventas'
 
 export function Caja({ usuario }: { usuario: Usuario }) {
   const db = useDb()
-  const { print, imprimeAqui } = usePrint()
+  const { print, printManual } = usePrint()
   const toast = useToast()
   const { ocupado, run } = useAccion()
   const subs: { id: Sub; nombre: string; permiso: 'cocina' | 'cobrar' }[] = [
@@ -151,10 +151,9 @@ export function Caja({ usuario }: { usuario: Usuario }) {
                 </button>
                 <button
                   className="act"
-                  disabled={!imprimeAqui}
-                  onClick={() => print(<ComandaPrint pedido={p} negocio={db.config.nombreNegocio} datos={db.config.datosTicket} />)}
+                  onClick={() => printManual(<ComandaPrint pedido={p} negocio={db.config.nombreNegocio} datos={db.config.datosTicket} />)}
                 >
-                  {imprimeAqui ? 'Reimprimir comanda' : 'Se imprime en caja'}
+                  Imprimir comanda
                 </button>
                 <div style={{ display: 'flex', gap: 8 }}>
                   <button className="act" onClick={() => setAEditarId(p.id)}>
@@ -509,9 +508,8 @@ export function Caja({ usuario }: { usuario: Usuario }) {
               <button
                 className="cobrar"
                 style={{ padding: '11px 18px' }}
-                disabled={!imprimeAqui}
                 onClick={() =>
-                  print(
+                  printManual(
                     <CobroPrint
                       pedido={cobradoOk.pedido}
                       negocio={db.config.nombreNegocio}
@@ -528,7 +526,7 @@ export function Caja({ usuario }: { usuario: Usuario }) {
                   )
                 }
               >
-                {imprimeAqui ? 'Imprimir ticket del cliente' : 'Ticket: se imprime en caja'}
+                Imprimir ticket del cliente
               </button>
               <button
                 className="cobrar"
