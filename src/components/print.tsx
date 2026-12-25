@@ -7,10 +7,9 @@ import { CobroPrint, ComandaPrint } from './Tickets'
 /* Impresión automática solo en caja (Elis 2026-12-24): el teléfono que
    factura NO está conectado a la impresora, así que al enviar una comanda
    o cobrar no debe dispararse el diálogo de impresión solo. Cada equipo
-   decide con un ajuste guardado en el propio equipo (localStorage,
-   discreto al pie de Admin, sin botón en la cabecera),
-   apagado por defecto: solo el equipo de caja, donde está la tickera, lo
-   enciende una vez. Ese equipo imprime solo, al verlas por el sondeo, las
+   No hay ajuste visible en ningún lado (Elis 2026-12-25: fuera la
+   tarjeta de Admin también): la automática queda apagada por defecto y
+   solo un equipo de caja ya marcado en localStorage la conserva. Ese equipo imprime solo, al verlas por el sondeo, las
    comandas nuevas/editadas y los recibos cobrados desde cualquier equipo
    (teléfono incluido).
    La impresión MANUAL es otra cosa (aclaración de Elis 2026-12-24): los
@@ -25,11 +24,9 @@ interface PrintApi {
   print: (contenido: ReactNode) => void
   /** Manual (botón «Imprimir»): siempre, en cualquier equipo. */
   printManual: (contenido: ReactNode) => void
-  imprimeAqui: boolean
-  setImprimeAqui: (v: boolean) => void
 }
 
-const PrintCtx = createContext<PrintApi>({ print: () => {}, printManual: () => {}, imprimeAqui: false, setImprimeAqui: () => {} })
+const PrintCtx = createContext<PrintApi>({ print: () => {}, printManual: () => {} })
 export const usePrint = () => useContext(PrintCtx)
 
 const leerFlag = () => {
@@ -42,7 +39,7 @@ const leerFlag = () => {
 
 export function PrintProvider({ children }: { children: ReactNode }) {
   const db = useDb()
-  const [imprimeAqui, setImprimeAquiState] = useState<boolean>(leerFlag)
+  const [imprimeAqui] = useState<boolean>(leerFlag)
   const [cola, setCola] = useState<ReactNode[]>([])
   const job = cola[0] ?? null
 
@@ -58,14 +55,6 @@ export function PrintProvider({ children }: { children: ReactNode }) {
 
   const printManual = useCallback((contenido: ReactNode) => encolar(contenido), [encolar])
 
-  const setImprimeAqui = useCallback((v: boolean) => {
-    try {
-      localStorage.setItem(CLAVE, v ? '1' : '0')
-    } catch {
-      /* sin almacenamiento: vale por esta sesión */
-    }
-    setImprimeAquiState(v)
-  }, [])
 
   /* --- La caja imprime sola lo que entra de otros equipos --- */
   const vistos = useRef<{ comandas: Set<string>; recibos: Set<string>; fotos: Map<string, Pedido> } | null>(null)
@@ -86,7 +75,7 @@ export function PrintProvider({ children }: { children: ReactNode }) {
     for (const p of db.pedidos) v.fotos.set(p.id, p)
     if (!imprimeAqui) {
       // Apagado (teléfono): se marca visto para no imprimir un aluvión si
-      // alguien enciende el interruptor después.
+      // el equipo quedara marcado después.
       for (const p of comandasAhora) v.comandas.add(claveComanda(p))
       for (const pago of db.pagos) v.recibos.add(pago.pedidoId)
       return
@@ -146,7 +135,7 @@ export function PrintProvider({ children }: { children: ReactNode }) {
   }, [job])
 
   return (
-    <PrintCtx.Provider value={{ print, printManual, imprimeAqui, setImprimeAqui }}>
+    <PrintCtx.Provider value={{ print, printManual }}>
       {children}
       {job &&
         createPortal(
@@ -162,40 +151,5 @@ export function PrintProvider({ children }: { children: ReactNode }) {
           document.body,
         )}
     </PrintCtx.Provider>
-  )
-}
-
-/** Ajuste discreto (Admin, al pie): Elis pidió quitar el botón de la
- * cabecera (2026-12-24). El ajuste vive aquí, apagado por defecto; solo
- * se enciende una vez en el equipo de caja con la tickera. Imprimir a
- * mano siempre se puede en cualquier equipo. */
-export function AjusteImpresora() {
-  const { imprimeAqui, setImprimeAqui } = usePrint()
-  return (
-    <div
-      style={{
-        display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap',
-        marginTop: 18, padding: '12px 16px', borderRadius: 14,
-        border: '1px solid #f0dfc8', background: '#fffaf2', fontSize: '.86rem',
-      }}
-    >
-      <div style={{ flex: '1 1 260px' }}>
-        <b>Impresión automática en este equipo</b>
-        <div style={{ color: '#8a6d4f', marginTop: 2 }}>
-          {imprimeAqui
-            ? 'Encendida: este equipo es la caja e imprime solo comandas y recibos.'
-            : 'Apagada: este equipo no imprime solo (la automática sale en caja). Enciéndela solo en el equipo con la impresora. Imprimir a mano siempre se puede.'}
-        </div>
-      </div>
-      <button
-        type="button"
-        className={`impresora-btn${imprimeAqui ? ' on' : ''}`}
-        aria-pressed={imprimeAqui}
-        onClick={() => setImprimeAqui(!imprimeAqui)}
-      >
-        <span className="imp-dot" />
-        {imprimeAqui ? 'Impresora aquí' : 'Impresora en caja'}
-      </button>
-    </div>
   )
 }

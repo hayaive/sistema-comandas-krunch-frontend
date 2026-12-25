@@ -8,7 +8,6 @@ import { UsuariosAdmin } from './UsuariosAdmin'
 import { TasaBcv } from './TasaBcv'
 import { PantallaTv } from './PantallaTv'
 import { MetodosPago } from './MetodosPago'
-import { AjusteImpresora } from '../../components/print'
 
 /* ADMIN (§6.5–6.9, §7.10): pestañas internas SIEMPRE visibles —
    Resumen · Cierre del día · Platos · Usuarios · Tasa BCV · Pantalla TV ·
@@ -91,7 +90,6 @@ export function Admin({ usuario }: { usuario: Usuario }) {
           <MetodosPago />
         </div>
       )}
-      <AjusteImpresora />
     </section>
   )
 }
