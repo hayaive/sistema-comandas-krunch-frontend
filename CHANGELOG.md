@@ -1,5 +1,9 @@
 # Changelog
 
+## [2.26.5] - 2026-12-25
+### Corregido
+- **Fuera la tarjeta de impresión de Admin** (Elis 2026-12-25: «Sigue saliendo lo de apagar impresora»). Ya no hay ajuste visible de impresora en ningún lado: ni botón en la cabecera ni tarjeta al pie de Admin. La impresión automática queda apagada por defecto (solo un equipo de caja ya marcado la conserva) y imprimir a mano siempre se puede en cualquier equipo.
+
 ## [2.26.4] - 2026-12-24
 ### Corregido
 - **Fuera el botón «Impresora en caja» de la cabecera** (Elis 2026-12-24: «quita ese botón»). El ajuste de impresión automática vive ahora discreto al pie de Admin («Impresión automática en este equipo»), apagado por defecto y guardado en el propio equipo: solo se enciende una vez en la caja con la tickera. Sin cambios de lógica: imprimir a mano siempre se puede en cualquier equipo y la automática sigue saliendo solo en caja.

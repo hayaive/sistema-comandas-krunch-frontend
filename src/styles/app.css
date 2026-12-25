@@ -81,20 +81,6 @@ body { margin: 0; background: #fff6e9; }
   font-size: .82rem; cursor: pointer;
 }
 .krunch .salir-btn:hover { color: #c22f1d; border-color: #eec5bd; }
-.krunch .impresora-btn {
-  display: inline-flex; align-items: center; gap: 7px; border: 1.5px solid var(--line);
-  background: #fff; color: var(--mut); border-radius: 999px; padding: 8px 13px; font-weight: 800;
-  font-size: .82rem; cursor: pointer; white-space: nowrap;
-}
-.krunch .impresora-btn .imp-dot { width: 9px; height: 9px; border-radius: 50%; background: #cbb79d; }
-.krunch .impresora-btn.on { color: #b34a08; border-color: #f3c49b; background: #fff3e4; }
-.krunch .impresora-btn.on .imp-dot { background: #f2541b; box-shadow: 0 0 0 3px #ffe3cb; }
-.krunch .impresora-btn .imp-corta { display: none; }
-@media (max-width: 720px) {
-  .krunch .impresora-btn { padding: 8px 10px; font-size: .76rem; }
-  .krunch .impresora-btn .imp-larga { display: none; }
-  .krunch .impresora-btn .imp-corta { display: inline; }
-}
 @media (max-width: 1080px) { .krunch .user-chip { display: none; } }
 
 /* ---------- Comanda: nota por línea ---------- */
