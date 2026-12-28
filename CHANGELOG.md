@@ -1,5 +1,9 @@
 # Changelog
 
+## [2.26.6] - 2026-12-28
+### Corregido
+- **Prueba de actualización en los TV** (Elis 2026-12-28, en Krunch con los dos televisores por navegador): cambio mínimo e inocuo, solo la versión, para comprobar en vivo que al desplegar sale la banda «Nueva versión de Krunch» en la cartelera y la pantalla se recarga sola a los 30 segundos, sin tocar el TV. Sin cambios de lógica ni de pantalla.
+
 ## [2.26.5] - 2026-12-25
 ### Corregido
 - **Fuera la tarjeta de impresión de Admin** (Elis 2026-12-25: «Sigue saliendo lo de apagar impresora»). Ya no hay ajuste visible de impresora en ningún lado: ni botón en la cabecera ni tarjeta al pie de Admin. La impresión automática queda apagada por defecto (solo un equipo de caja ya marcado la conserva) y imprimir a mano siempre se puede en cualquier equipo.
